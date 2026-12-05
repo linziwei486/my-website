@@ -1,6 +1,9 @@
+<script setup lang="ts">
+import DefaultLayout from './layouts/DefaultLayout.vue'
+</script>
+
 <template>
-  <div style="text-align: center; margin-top: 100px; font-family: sans-serif;">
-    <h1>你好，林梓唯！</h1>
-    <p>这是我独立搭建的第一个网站！</p>
-  </div>
+  <DefaultLayout>
+    <RouterView />
+  </DefaultLayout>
 </template>

@@ -1,0 +1,53 @@
+<template>
+  <footer class="footer">
+    <div class="container footer__inner">
+      <p class="copy">© {{ new Date().getFullYear() }} 林梓唯</p>
+      <div class="links">
+        <a href="https://github.com/linziwei486" target="_blank" rel="noopener">GitHub</a>
+        <span class="dot">·</span>
+        <a href="mailto:914338695@qq.com">914338695@qq.com</a>
+      </div>
+    </div>
+  </footer>
+</template>
+
+<style scoped>
+.footer {
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+}
+
+.footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 24px;
+  padding-bottom: 24px;
+  font-size: 14px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.copy {
+  margin: 0;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.links a {
+  color: var(--text-muted);
+}
+
+.links a:hover {
+  color: var(--accent);
+}
+
+.dot {
+  color: var(--border);
+}
+</style>
