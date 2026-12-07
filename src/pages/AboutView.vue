@@ -19,20 +19,7 @@ const facts = [
   <div class="container">
     <section class="head">
       <h1>关于我</h1>
-    </section>
-
-    <section class="prose body">
-      <p>
-        我是林梓唯，计算机专业大一学生。喜欢把学到的东西做成能看见的东西，所以开始搭这个网站。
-      </p>
-      <p>
-        网站最初想用现成模板省事，后来发现「改别人的」比「自己写」更难，于是从零重做：
-        自己买域名、装环境、写代码、部署上线。这个过程写进了
-        <RouterLink to="/articles">文章</RouterLink> 里，算是给自己的学习留档。
-      </p>
-      <p>
-        接下来想做的事：把文章系统换成 Markdown、给作品区接入 3D 模型、把界面再收拾干净一点。
-      </p>
+      <p class="sub">✦ 一个还在长大的前端新人</p>
     </section>
 
     <section class="block">
@@ -56,7 +43,7 @@ const facts = [
       <h2>联系方式</h2>
       <p class="contact">
         <a href="mailto:914338695@qq.com">914338695@qq.com</a>
-        <span class="dot">·</span>
+        <span class="dot">✦</span>
         <a href="https://github.com/linziwei486" target="_blank" rel="noopener">GitHub</a>
       </p>
     </section>
@@ -65,23 +52,48 @@ const facts = [
 
 <style scoped>
 .head {
-  padding: 72px 0 24px;
+  padding: 72px 0 26px;
 }
 
-.body p {
-  font-size: 17px;
-  line-height: 1.85;
-  color: var(--text);
+.head h1::after {
+  content: '';
+  display: block;
+  width: 56px;
+  height: 4px;
+  margin-top: 14px;
+  border-radius: 4px;
+  background: var(--grad-accent);
+}
+
+.sub {
+  margin: 16px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--accent);
 }
 
 .block {
   padding: 40px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px dashed var(--border-strong);
+  margin-top: 24px;
+}
+
+.block:first-of-type {
+  border-top: none;
 }
 
 .block h2 {
   font-size: 18px;
   margin-bottom: 16px;
+}
+
+.block h2::before {
+  content: '✦';
+  margin-right: 8px;
+  font-size: 13px;
+  color: var(--accent);
+  vertical-align: 2px;
 }
 
 .skills {
@@ -119,12 +131,13 @@ const facts = [
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .dot {
-  color: var(--border);
+  color: var(--border-strong);
+  font-size: 10px;
 }
 
 section:last-of-type {
@@ -133,7 +146,7 @@ section:last-of-type {
 
 @media (max-width: 640px) {
   .head {
-    padding: 48px 0 16px;
+    padding: 48px 0 18px;
   }
 }
 </style>

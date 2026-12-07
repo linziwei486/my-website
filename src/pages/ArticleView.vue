@@ -36,26 +36,28 @@ function formatDate(value: string): string {
 
       <div class="body">
         <p v-for="(paragraph, i) in article.body" :key="i">{{ paragraph }}</p>
-        <p class="note">正文目前是占位数据，下一步会改为读取 Markdown 文件。</p>
       </div>
 
       <nav class="pager" aria-label="文章导航">
         <RouterLink v-if="prev" :to="`/articles/${prev.slug}`" class="pager__item">
-          <span class="pager__label">上一篇</span>
+          <span class="pager__label">← 上一篇</span>
           <span class="pager__title">{{ prev.title }}</span>
         </RouterLink>
         <span v-else></span>
         <RouterLink v-if="next" :to="`/articles/${next.slug}`" class="pager__item pager__item--right">
-          <span class="pager__label">下一篇</span>
+          <span class="pager__label">下一篇 →</span>
           <span class="pager__title">{{ next.title }}</span>
         </RouterLink>
       </nav>
     </article>
 
     <div v-else class="missing">
-      <h1>没有这篇文章</h1>
-      <p class="hint">链接可能已经失效，或者文章还在写。</p>
-      <RouterLink to="/articles" class="btn">回到文章列表</RouterLink>
+      <div class="empty">
+        <div class="empty__mark">✦</div>
+        <h2>这篇还没有</h2>
+        <p>文章正在路上，先回文章列表看看。</p>
+        <RouterLink to="/articles" class="btn btn--primary missing__btn">回到文章列表</RouterLink>
+      </div>
     </div>
   </div>
 </template>
@@ -63,26 +65,27 @@ function formatDate(value: string): string {
 <style scoped>
 .post {
   max-width: var(--max-prose);
-  padding: 56px 0 72px;
+  padding: 52px 0 72px;
 }
 
 .back {
-  font-size: 14px;
-  color: var(--text-muted);
   display: inline-block;
-  margin-bottom: 24px;
+  margin-bottom: 26px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .back:hover {
   color: var(--accent);
-  text-decoration: none;
 }
 
 .post__head {
-  margin-bottom: 32px;
+  margin-bottom: 30px;
 }
 
 .post__head h1 {
+  font-size: 34px;
   margin-bottom: 16px;
 }
 
@@ -105,26 +108,24 @@ function formatDate(value: string): string {
   gap: 6px;
 }
 
-.body p {
-  font-size: 17px;
-  line-height: 1.85;
+.body {
+  padding: 28px 30px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
-.note {
-  margin-top: 24px;
-  padding: 12px 16px;
-  border-left: 2px solid var(--border);
-  color: var(--text-muted);
-  font-size: 14px;
+.body p {
+  font-size: 17px;
+  line-height: 1.9;
 }
 
 .pager {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 56px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border);
+  margin-top: 40px;
 }
 
 .pager__item {
@@ -132,12 +133,18 @@ function formatDate(value: string): string {
   flex-direction: column;
   gap: 4px;
   max-width: 48%;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
   color: var(--text);
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .pager__item:hover {
-  text-decoration: none;
-  color: var(--accent);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  color: var(--text);
 }
 
 .pager__item--right {
@@ -147,20 +154,32 @@ function formatDate(value: string): string {
 
 .pager__label {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--accent);
 }
 
 .pager__title {
   font-size: 15px;
+  font-weight: 500;
 }
 
 .missing {
-  padding: 96px 0;
+  padding: 88px 0;
   max-width: var(--max-prose);
 }
 
-.hint {
-  color: var(--text-muted);
-  margin: 12px 0 24px;
+.missing__btn {
+  margin-top: 20px;
+}
+
+@media (max-width: 640px) {
+  .post {
+    padding: 36px 0 56px;
+  }
+  .post__head h1 {
+    font-size: 27px;
+  }
+  .body {
+    padding: 22px 20px;
+  }
 }
 </style>

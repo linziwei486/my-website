@@ -9,51 +9,64 @@ function formatDate(value: string): string {
 </script>
 
 <template>
-  <article class="card">
-    <RouterLink :to="`/articles/${article.slug}`" class="card__title">
-      {{ article.title }}
-    </RouterLink>
-    <p class="card__summary">{{ article.summary }}</p>
-    <div class="card__meta">
+  <RouterLink :to="`/articles/${article.slug}`" class="card item">
+    <div class="item__head">
+      <h3 class="item__title">{{ article.title }}</h3>
+      <span class="arrow">↗</span>
+    </div>
+    <p class="item__summary">{{ article.summary }}</p>
+    <div class="item__meta">
       <time class="date">{{ formatDate(article.date) }}</time>
       <span class="tags">
         <span v-for="tag in article.tags" :key="tag" class="tag">{{ tag }}</span>
       </span>
     </div>
-  </article>
+  </RouterLink>
 </template>
 
 <style scoped>
-.card {
-  padding: 24px 0;
-  border-bottom: 1px solid var(--border);
+.item {
+  display: block;
+  padding: 22px 24px;
+  margin-bottom: 14px;
 }
 
-.card:first-of-type {
-  border-top: 1px solid var(--border);
+.item__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.card__title {
-  display: inline-block;
-  font-size: 20px;
-  font-weight: 600;
+.item__title {
+  font-size: 19px;
+  font-weight: 700;
   color: var(--text);
-  letter-spacing: -0.2px;
 }
 
-.card__title:hover {
+.item:hover .item__title {
   color: var(--accent);
-  text-decoration: none;
 }
 
-.card__summary {
-  margin: 8px 0 12px;
+.arrow {
+  color: var(--border-strong);
+  font-size: 16px;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.item:hover .arrow {
+  color: var(--accent);
+  transform: translate(2px, -2px);
+}
+
+.item__summary {
+  margin: 8px 0 14px;
   color: var(--text-muted);
   font-size: 15px;
   line-height: 1.7;
 }
 
-.card__meta {
+.item__meta {
   display: flex;
   align-items: center;
   gap: 12px;
