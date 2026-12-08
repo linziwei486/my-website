@@ -1,4 +1,4 @@
-export default async function handler(_req: any, res: any) {
+﻿export default async function handler(_req: any, res: any) {
   const info = {
     ok: true,
     node: process.version,
@@ -13,3 +13,4 @@ export default async function handler(_req: any, res: any) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.status(200).json(info)
 }
+

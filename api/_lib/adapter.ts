@@ -1,6 +1,6 @@
-import { handle } from './core'
+﻿import { handle } from './core.js'
 
-/** Vercel Node 函数与本地开发共用的请求适配 */
+/** Vercel Node 鍑芥暟涓庢湰鍦板紑鍙戝叡鐢ㄧ殑璇锋眰閫傞厤 */
 export function makeHandler(route: string) {
   return async function handler(req: any, res: any) {
     try {
@@ -25,7 +25,7 @@ export function makeHandler(route: string) {
       res.setHeader('Cache-Control', 'no-store')
       res.status(result.status).json(result.body)
     } catch (error) {
-      // 把真实原因回传出来，避免只看到 FUNCTION_INVOCATION_FAILED
+      // 鎶婄湡瀹炲師鍥犲洖浼犲嚭鏉ワ紝閬垮厤鍙湅鍒?FUNCTION_INVOCATION_FAILED
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.status(500).json({
         error: (error as Error)?.message ?? 'unknown',
@@ -34,3 +34,4 @@ export function makeHandler(route: string) {
     }
   }
 }
+
