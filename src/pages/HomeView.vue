@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed } from 'vue'
 import ArticleCard from '../components/ArticleCard.vue'
 import { content, loadContent } from '../store/content'
@@ -13,6 +13,7 @@ const chips = ['Vue 3', 'TypeScript', 'Blender']
 <template>
   <div class="container">
     <section class="hero">
+      <div class="hero__bg"></div>
       <span class="sparkle s1">✦</span>
       <span class="sparkle s2">✦</span>
       <span class="sparkle s3">✦</span>
@@ -55,6 +56,33 @@ const chips = ['Vue 3', 'TypeScript', 'Blender']
   position: relative;
   padding: 88px 0 40px;
   max-width: 660px;
+}
+
+/* 背景立绘：低透明度 + 四周径向淡出，避免出现硬边 */
+.hero__bg {
+  position: absolute;
+  inset: -80px -50vw 0 -50vw;
+  background: url('/img/hero-bg.jpg') 58% 14% / cover no-repeat;
+  opacity: 0.26;
+  filter: saturate(0.92) contrast(1.02);
+  -webkit-mask-image: radial-gradient(62% 78% at 82% 30%, #000 18%, rgba(0, 0, 0, 0.5) 46%, transparent 72%);
+  mask-image: radial-gradient(62% 78% at 82% 30%, #000 18%, rgba(0, 0, 0, 0.5) 46%, transparent 72%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+@media (prefers-color-scheme: light) {
+  .hero__bg {
+    opacity: 0.18;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero__bg {
+    inset: -40px -24px 0 -24px;
+    background-position: center 15%;
+    opacity: 0.22;
+  }
 }
 
 .blob {
@@ -224,3 +252,4 @@ const chips = ['Vue 3', 'TypeScript', 'Blender']
   }
 }
 </style>
+
