@@ -1,0 +1,745 @@
+﻿<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { content, applyDoc } from '../store/content'
+import { renderMarkdown } from '../utils/markdown'
+import { compressImage } from '../utils/image'
+
+interface DraftArticle {
+  slug: string
+  title: string
+  date: string
+  tags: string
+  summary: string
+  body: string
+  cover?: string
+}
+
+const authed = ref<boolean | null>(null)
+const password = ref('')
+const loginError = ref('')
+const logging = ref(false)
+
+const tab = ref<'articles' | 'site'>('articles')
+const selected = ref<number>(-1)
+const saving = ref(false)
+const message = ref('')
+const errorMessage = ref('')
+const preview = ref(false)
+const uploading = ref(false)
+
+const draft = reactive<{ site: Record<string, string>; articles: DraftArticle[] }>({
+  site: { title: '', tagline: '', about: '', email: '', github: '' },
+  articles: [],
+})
+
+const editing = computed(() => (selected.value >= 0 ? draft.articles[selected.value] : null))
+const sortedIndexes = computed(() =>
+  draft.articles
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => (a.item.date < b.item.date ? 1 : -1)),
+)
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function fillDraft(): void {
+  draft.site = {
+    title: content.state.site.title,
+    tagline: content.state.site.tagline,
+    about: content.state.site.about,
+    email: content.state.site.email,
+    github: content.state.site.github,
+  }
+  draft.articles = content.state.articles.map((item) => ({
+    slug: item.slug,
+    title: item.title,
+    date: item.date,
+    tags: item.tags.join(', '),
+    summary: item.summary,
+    body: item.body,
+    cover: item.cover,
+  }))
+  selected.value = draft.articles.length ? 0 : -1
+}
+
+async function checkSession(): Promise<void> {
+  try {
+    const res = await fetch('/api/session')
+    const json = (await res.json()) as { authed: boolean }
+    authed.value = Boolean(json.authed)
+    if (authed.value) fillDraft()
+  } catch {
+    authed.value = false
+    errorMessage.value = '连不上后端（本地开发请确认 npm run dev 正在运行）'
+  }
+}
+
+async function login(): Promise<void> {
+  loginError.value = ''
+  logging.value = true
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: password.value }),
+    })
+    if (!res.ok) {
+      loginError.value = '密码不对'
+      return
+    }
+    authed.value = true
+    password.value = ''
+    await checkSession()
+  } catch {
+    loginError.value = '网络错误，稍后再试'
+  } finally {
+    logging.value = false
+  }
+}
+
+async function logout(): Promise<void> {
+  await fetch('/api/logout', { method: 'POST' })
+  authed.value = false
+  draft.articles = []
+}
+
+function newArticle(): void {
+  const index = draft.articles.length
+  draft.articles.push({
+    slug: `post-${today().replaceAll('-', '')}-${index + 1}`,
+    title: '',
+    date: today(),
+    tags: '',
+    summary: '',
+    body: '',
+  })
+  selected.value = index
+  preview.value = false
+}
+
+function removeArticle(index: number): void {
+  if (!confirm(`删除《${draft.articles[index].title || '未命名'}》？`)) return
+  draft.articles.splice(index, 1)
+  if (selected.value >= draft.articles.length) selected.value = draft.articles.length - 1
+}
+
+function validate(): string | null {
+  const slugs = new Set<string>()
+  for (const item of draft.articles) {
+    if (!item.title.trim()) return '有文章没填标题'
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.slug)) {
+      return `网址片段「${item.slug}」不合法：只能小写字母、数字和连字符`
+    }
+    if (slugs.has(item.slug)) return `网址片段「${item.slug}」重复了`
+    slugs.add(item.slug)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return '日期格式要是 YYYY-MM-DD'
+  }
+  return null
+}
+
+async function save(): Promise<void> {
+  errorMessage.value = ''
+  message.value = ''
+  const invalid = validate()
+  if (invalid) {
+    errorMessage.value = invalid
+    return
+  }
+  saving.value = true
+  try {
+    const payload = {
+      site: draft.site,
+      articles: draft.articles.map((item) => ({
+        slug: item.slug.trim(),
+        title: item.title.trim(),
+        date: item.date,
+        tags: item.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+        summary: item.summary.trim(),
+        body: item.body,
+        cover: item.cover,
+      })),
+    }
+    const res = await fetch('/api/admin/doc', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const json = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(json.error ?? `保存失败（${res.status}）`)
+    }
+    const doc = await res.json()
+    applyDoc(doc)
+    message.value = '已保存，刷新页面即可看到最新内容'
+  } catch (e) {
+    errorMessage.value = (e as Error).message
+  } finally {
+    saving.value = false
+  }
+}
+
+async function uploadFile(file: File, target: 'cover' | 'body'): Promise<void> {
+  errorMessage.value = ''
+  uploading.value = true
+  try {
+    const { dataUrl, name } = await compressImage(file)
+    const res = await fetch('/api/admin/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl, name }),
+    })
+    if (!res.ok) {
+      const json = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(json.error ?? '上传失败')
+    }
+    const { url } = (await res.json()) as { url: string }
+    if (target === 'cover' && editing.value) {
+      editing.value.cover = url
+    } else if (editing.value) {
+      editing.value.body += `\n\n![图片](${url})\n`
+      message.value = '图片已插入到正文末尾'
+    }
+  } catch (e) {
+    errorMessage.value = (e as Error).message
+  } finally {
+    uploading.value = false
+  }
+}
+
+function onPickCover(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) void uploadFile(file, 'cover')
+  input.value = ''
+}
+
+function onPickBody(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) void uploadFile(file, 'body')
+  input.value = ''
+}
+
+onMounted(checkSession)
+</script>
+
+<template>
+  <div class="container admin">
+    <!-- 未登录 -->
+    <section v-if="authed === false" class="login">
+      <div class="login__card card">
+        <p class="login__mark">✦</p>
+        <h1>内容后台</h1>
+        <p class="login__hint">输入密码后可以写文章、传图片、改简介。</p>
+        <input
+          v-model="password"
+          class="input"
+          type="password"
+          placeholder="管理密码"
+          autocomplete="current-password"
+          @keyup.enter="login"
+        />
+        <p v-if="loginError" class="msg msg--error">{{ loginError }}</p>
+        <button class="btn btn--primary login__btn" :disabled="logging || !password" @click="login">
+          {{ logging ? '登录中…' : '进入后台' }}
+        </button>
+        <p v-if="errorMessage" class="msg msg--error">{{ errorMessage }}</p>
+      </div>
+    </section>
+
+    <!-- 已登录 -->
+    <section v-else-if="authed" class="panel">
+      <header class="panel__head">
+        <div>
+          <h1>内容后台</h1>
+          <p class="panel__sub">内容存在服务端，保存后所有设备立即可见</p>
+        </div>
+        <div class="panel__actions">
+          <RouterLink to="/" class="btn">看网站</RouterLink>
+          <button class="btn" @click="logout">退出</button>
+        </div>
+      </header>
+
+      <div class="tabs">
+        <button class="tab" :class="{ 'is-active': tab === 'articles' }" @click="tab = 'articles'">
+          文章 <span class="tab__count">{{ draft.articles.length }}</span>
+        </button>
+        <button class="tab" :class="{ 'is-active': tab === 'site' }" @click="tab = 'site'">
+          站点文案
+        </button>
+      </div>
+
+      <!-- 文章 -->
+      <div v-if="tab === 'articles'" class="articles">
+        <aside class="list">
+          <button class="btn btn--primary new" @click="newArticle">＋ 新建文章</button>
+          <button
+            v-for="entry in sortedIndexes"
+            :key="entry.index"
+            class="list__item"
+            :class="{ 'is-active': selected === entry.index }"
+            @click="selected = entry.index"
+          >
+            <span class="list__title">{{ entry.item.title || '未命名' }}</span>
+            <span class="list__date">{{ entry.item.date }}</span>
+          </button>
+          <p v-if="!draft.articles.length" class="list__empty">还没有文章，点上面新建</p>
+        </aside>
+
+        <div v-if="editing" class="editor">
+          <div class="grid">
+            <label class="field">
+              <span>标题</span>
+              <input v-model="editing.title" class="input" placeholder="我的第一篇文章" />
+            </label>
+            <label class="field">
+              <span>日期</span>
+              <input v-model="editing.date" class="input" type="date" />
+            </label>
+            <label class="field">
+              <span>网址片段（英文）</span>
+              <input v-model="editing.slug" class="input" placeholder="my-first-post" />
+            </label>
+            <label class="field">
+              <span>标签（逗号分隔）</span>
+              <input v-model="editing.tags" class="input" placeholder="随笔, 建站" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>摘要（列表页显示）</span>
+            <input v-model="editing.summary" class="input" placeholder="一句话介绍这篇文章" />
+          </label>
+
+          <div class="field">
+            <span>封面图</span>
+            <div class="cover">
+              <img v-if="editing.cover" :src="editing.cover" alt="封面" />
+              <div class="cover__actions">
+                <label class="btn">
+                  选择图片
+                  <input type="file" accept="image/*" hidden @change="onPickCover" />
+                </label>
+                <button v-if="editing.cover" class="btn" @click="editing.cover = ''">移除</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field__row">
+              <span>正文（Markdown）</span>
+              <span class="field__tools">
+                <button class="mini" :class="{ 'is-active': !preview }" @click="preview = false">编辑</button>
+                <button class="mini" :class="{ 'is-active': preview }" @click="preview = true">预览</button>
+                <label class="mini mini--file">
+                  插入图片
+                  <input type="file" accept="image/*" hidden @change="onPickBody" />
+                </label>
+              </span>
+            </div>
+            <textarea
+              v-if="!preview"
+              v-model="editing.body"
+              class="input textarea"
+              rows="16"
+              placeholder="支持 Markdown：# 标题、**加粗**、- 列表、```代码```"
+            ></textarea>
+            <div v-else class="preview prose-md" v-html="renderMarkdown(editing.body)"></div>
+          </div>
+
+          <div class="editor__foot">
+            <button class="btn btn--danger" @click="removeArticle(selected)">删除这篇</button>
+            <span v-if="uploading" class="msg">图片上传中…</span>
+          </div>
+        </div>
+        <div v-else class="editor editor--empty">
+          <p>左边新建一篇，或者选一篇来改。</p>
+        </div>
+      </div>
+
+      <!-- 站点文案 -->
+      <div v-else class="site">
+        <label class="field">
+          <span>站点标题（首页大字）</span>
+          <input v-model="draft.site.title" class="input" />
+        </label>
+        <label class="field">
+          <span>一句话简介（首页标题下面）</span>
+          <input v-model="draft.site.tagline" class="input" />
+        </label>
+        <label class="field">
+          <span>关于页正文（Markdown，可留空）</span>
+          <textarea v-model="draft.site.about" class="input textarea" rows="10"></textarea>
+        </label>
+        <div class="grid">
+          <label class="field">
+            <span>邮箱</span>
+            <input v-model="draft.site.email" class="input" />
+          </label>
+          <label class="field">
+            <span>GitHub 地址</span>
+            <input v-model="draft.site.github" class="input" />
+          </label>
+        </div>
+      </div>
+
+      <footer class="bar">
+        <span v-if="message" class="msg msg--ok">{{ message }}</span>
+        <span v-if="errorMessage" class="msg msg--error">{{ errorMessage }}</span>
+        <button class="btn btn--primary" :disabled="saving" @click="save">
+          {{ saving ? '保存中…' : '保存全部' }}
+        </button>
+      </footer>
+    </section>
+
+    <p v-else class="checking">正在检查登录状态…</p>
+  </div>
+</template>
+
+<style scoped>
+.admin {
+  padding: 48px 0 120px;
+  max-width: 1040px;
+}
+
+/* 登录 */
+.login {
+  display: flex;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.login__card {
+  width: 100%;
+  max-width: 380px;
+  padding: 32px 28px;
+  text-align: center;
+}
+
+.login__mark {
+  margin: 0 0 6px;
+  font-size: 26px;
+  color: var(--accent);
+}
+
+.login__card h1 {
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.login__hint {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.login__btn {
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* 面板 */
+.panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.panel__head h1 {
+  font-size: 26px;
+}
+
+.panel__sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.panel__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.tab {
+  padding: 8px 16px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab.is-active {
+  color: #fff;
+  background: var(--grad-accent);
+  border-color: transparent;
+}
+
+.tab__count {
+  opacity: 0.75;
+  font-size: 12px;
+}
+
+/* 文章编辑 */
+.articles {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 84px;
+}
+
+.new {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.list__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.list__item.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.list__title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list__date {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.list__empty {
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 8px 4px;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.editor--empty {
+  min-height: 200px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.field__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.field__tools {
+  display: flex;
+  gap: 6px;
+}
+
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-weak);
+}
+
+.textarea {
+  resize: vertical;
+  line-height: 1.7;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.preview {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg);
+  min-height: 200px;
+}
+
+.cover img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.cover__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mini {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini.is-active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mini--file {
+  cursor: pointer;
+}
+
+.editor__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 站点文案 */
+.site {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 底部保存条 */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  position: sticky;
+  bottom: 16px;
+}
+
+.msg {
+  font-size: 13px;
+}
+
+.msg--ok {
+  color: #16a34a;
+}
+
+.msg--error {
+  color: #e11d48;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.btn--danger {
+  color: #e11d48;
+  border-color: #fecdd3;
+}
+
+.checking {
+  padding: 60px 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+@media (max-width: 820px) {
+  .articles {
+    grid-template-columns: 1fr;
+  }
+  .list {
+    position: static;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .panel__head h1 {
+    font-size: 22px;
+  }
+}
+</style>
+

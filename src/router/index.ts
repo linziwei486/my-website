@@ -35,6 +35,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '关于 · 林梓唯' },
   },
   {
+    // 内容后台：不在导航里露出，任何设备访问 /admin 输入密码即可
+    path: '/admin',
+    name: 'admin',
+    component: () => import('../pages/AdminView.vue'),
+    meta: { title: '内容后台 · 林梓唯' },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('../pages/NotFoundView.vue'),

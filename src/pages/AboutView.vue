@@ -1,4 +1,13 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
+import { computed } from 'vue'
+import { content, loadContent } from '../store/content'
+import { renderMarkdown } from '../utils/markdown'
+
+loadContent()
+
+const site = content.site
+const aboutHtml = computed(() => renderMarkdown(site.value.about))
+
 const skills = [
   'HTML / CSS',
   'Vue 3 + Vite',
@@ -22,6 +31,8 @@ const facts = [
       <p class="sub">✦ 一个还在长大的前端新人</p>
     </section>
 
+    <section v-if="site.about" class="intro prose-md" v-html="aboutHtml"></section>
+
     <section class="block">
       <h2>在用的技术</h2>
       <ul class="skills">
@@ -42,9 +53,9 @@ const facts = [
     <section class="block">
       <h2>联系方式</h2>
       <p class="contact">
-        <a href="mailto:914338695@qq.com">914338695@qq.com</a>
+        <a :href="`mailto:${site.email}`">{{ site.email }}</a>
         <span class="dot">✦</span>
-        <a href="https://github.com/linziwei486" target="_blank" rel="noopener">GitHub</a>
+        <a :href="site.github" target="_blank" rel="noopener">GitHub</a>
       </p>
     </section>
   </div>
@@ -71,6 +82,16 @@ const facts = [
   font-weight: 600;
   letter-spacing: 0.5px;
   color: var(--accent);
+}
+
+.intro {
+  max-width: var(--max-prose);
+  padding: 26px 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 8px;
 }
 
 .block {
@@ -148,5 +169,9 @@ section:last-of-type {
   .head {
     padding: 48px 0 18px;
   }
+  .intro {
+    padding: 20px;
+  }
 }
 </style>
+

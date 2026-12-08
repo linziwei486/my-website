@@ -1,21 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { articles, findArticle } from '../data/articles'
+import { content, loadContent } from '../store/content'
+import { renderMarkdown } from '../utils/markdown'
+
+loadContent()
 
 const route = useRoute()
 
-const article = computed(() => findArticle(String(route.params.slug)))
+const article = computed(() => content.find(String(route.params.slug)))
+const html = computed(() => renderMarkdown(article.value?.body))
 
-const sorted = [...articles].sort((a, b) => (a.date < b.date ? 1 : -1))
-const index = computed(() => sorted.findIndex((item) => item.slug === String(route.params.slug)))
-const prev = computed(() => (index.value > 0 ? sorted[index.value - 1] : undefined))
+const list = computed(() => content.articles.value)
+const index = computed(() => list.value.findIndex((item) => item.slug === String(route.params.slug)))
+const prev = computed(() => (index.value > 0 ? list.value[index.value - 1] : undefined))
 const next = computed(() =>
-  index.value >= 0 && index.value < sorted.length - 1 ? sorted[index.value + 1] : undefined,
+  index.value >= 0 && index.value < list.value.length - 1 ? list.value[index.value + 1] : undefined,
 )
 
 function formatDate(value: string): string {
-  return value.replaceAll('-', ' / ')
+  return (value ?? '').replaceAll('-', ' / ')
 }
 </script>
 
@@ -34,11 +38,11 @@ function formatDate(value: string): string {
         </div>
       </header>
 
-      <div class="body">
-        <p v-for="(paragraph, i) in article.body" :key="i">{{ paragraph }}</p>
-      </div>
+      <img v-if="article.cover" :src="article.cover" :alt="article.title" class="cover" />
 
-      <nav class="pager" aria-label="文章导航">
+      <div class="body prose-md" v-html="html"></div>
+
+      <nav v-if="prev || next" class="pager" aria-label="文章导航">
         <RouterLink v-if="prev" :to="`/articles/${prev.slug}`" class="pager__item">
           <span class="pager__label">← 上一篇</span>
           <span class="pager__title">{{ prev.title }}</span>
@@ -81,7 +85,7 @@ function formatDate(value: string): string {
 }
 
 .post__head {
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 
 .post__head h1 {
@@ -108,17 +112,19 @@ function formatDate(value: string): string {
   gap: 6px;
 }
 
+.cover {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+}
+
 .body {
   padding: 28px 30px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-}
-
-.body p {
-  font-size: 17px;
-  line-height: 1.9;
 }
 
 .pager {

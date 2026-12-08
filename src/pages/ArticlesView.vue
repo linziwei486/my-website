@@ -1,8 +1,11 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
+import { computed } from 'vue'
 import ArticleCard from '../components/ArticleCard.vue'
-import { articles } from '../data/articles'
+import { content, loadContent } from '../store/content'
 
-const sorted = [...articles].sort((a, b) => (a.date < b.date ? 1 : -1))
+loadContent()
+
+const list = computed(() => content.articles.value)
 </script>
 
 <template>
@@ -10,17 +13,17 @@ const sorted = [...articles].sort((a, b) => (a.date < b.date ? 1 : -1))
     <section class="head">
       <h1>文章</h1>
       <p class="count">
-        <template v-if="sorted.length">共 {{ sorted.length }} 篇 · 按时间倒序</template>
+        <template v-if="list.length">共 {{ list.length }} 篇 · 按时间倒序</template>
         <template v-else>这里会放我写的东西</template>
       </p>
     </section>
 
     <section class="list">
-      <article v-for="item in sorted" :key="item.slug">
+      <div v-for="item in list" :key="item.slug">
         <ArticleCard :article="item" />
-      </article>
+      </div>
 
-      <div v-if="!sorted.length" class="empty">
+      <div v-if="!list.length" class="empty">
         <div class="empty__mark">✦</div>
         <h2>还没有文章</h2>
         <p>内容还在准备中，很快就会有第一篇。</p>
@@ -61,3 +64,4 @@ const sorted = [...articles].sort((a, b) => (a.date < b.date ? 1 : -1))
   }
 }
 </style>
+

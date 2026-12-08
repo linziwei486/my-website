@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import ArticleCard from '../components/ArticleCard.vue'
-import { latestArticles } from '../data/articles'
+import { content, loadContent } from '../store/content'
 
-const latest = latestArticles(3)
+loadContent()
+
+const latest = computed(() => content.latest(3))
+const site = content.site
 const chips = ['Vue 3', 'TypeScript', 'Blender']
 </script>
 
@@ -15,10 +19,8 @@ const chips = ['Vue 3', 'TypeScript', 'Blender']
       <div class="blob"></div>
 
       <p class="eyebrow">✦ 大一计算机学生 · 前端学习中</p>
-      <h1 class="title">林梓唯<span class="title__dot">.</span></h1>
-      <p class="lede">
-        在搭自己的网站。这里记录我的学习、项目，和一些还没想明白的好奇心。
-      </p>
+      <h1 class="title">{{ site.title }}<span class="title__dot">.</span></h1>
+      <p class="lede">{{ site.tagline }}</p>
 
       <div class="chips">
         <span v-for="chip in chips" :key="chip" class="chip">{{ chip }}</span>
@@ -222,4 +224,3 @@ const chips = ['Vue 3', 'TypeScript', 'Blender']
   }
 }
 </style>
-

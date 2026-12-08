@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import type { Article } from '../data/articles'
+﻿<script setup lang="ts">
+import type { Article } from '../store/content'
 
 defineProps<{ article: Article }>()
 
@@ -86,3 +86,4 @@ function formatDate(value: string): string {
   flex-wrap: wrap;
 }
 </style>
+
