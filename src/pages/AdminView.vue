@@ -1,6 +1,6 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { content, applyDoc } from '../store/content'
+import { content, applyDoc, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
 import { compressImage } from '../utils/image'
 
@@ -68,7 +68,11 @@ async function checkSession(): Promise<void> {
     const res = await fetch('/api/session')
     const json = (await res.json()) as { authed: boolean }
     authed.value = Boolean(json.authed)
-    if (authed.value) fillDraft()
+    if (authed.value) {
+      // 先把线上内容拉下来，再填充编辑器，否则列表永远是空的
+      await loadContent(true)
+      fillDraft()
+    }
   } catch {
     authed.value = false
     errorMessage.value = '连不上后端（本地开发请确认 npm run dev 正在运行）'
