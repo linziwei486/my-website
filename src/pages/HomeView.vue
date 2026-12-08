@@ -22,11 +22,11 @@ const bubbles: Bubble[] = [
   { label: '关于', to: '/about', icon: '♡' },
 ]
 
-const RADIUS = 205
+const RADIUS = 200
 const START = 158
 const STEP = -34
-const ORIGIN_X = 210
-const ORIGIN_Y = -30
+const ORIGIN_X = 258
+const ORIGIN_Y = -18
 
 const placed = [
   ...bubbles.map((b, i) => {
@@ -468,6 +468,7 @@ const placed = [
   }
 }
 </style>
+
 
 
 
