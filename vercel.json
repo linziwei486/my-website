@@ -1,7 +1,9 @@
 {
-  "routes": [
-    { "handle": "filesystem" },
-    { "src": "^/api/(.*)$", "dest": "/api/$1" },
-    { "src": "^(.*)$", "dest": "/index.html" }
+  "rewrites": [
+    { "source": "/articles", "destination": "/index.html" },
+    { "source": "/articles/:slug", "destination": "/index.html" },
+    { "source": "/projects", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" }
   ]
 }
