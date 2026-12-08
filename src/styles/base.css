@@ -1,4 +1,4 @@
-/* 基础样式：重置 + 排版 + 通用组件 */
+﻿/* 基础样式：重置 + 排版 + 通用组件 */
 *,
 *::before,
 *::after {
@@ -20,21 +20,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg);
   background-image:
-    radial-gradient(900px 520px at 10% -10%, var(--bg-grad-1), transparent 62%),
-    radial-gradient(820px 500px at 95% 2%, var(--bg-grad-2), transparent 64%),
-    radial-gradient(rgba(255, 92, 157, 0.07) 1px, transparent 1px);
+    radial-gradient(900px 520px at 8% -12%, rgba(255, 182, 213, .28), transparent 62%),
+    radial-gradient(820px 500px at 96% 0%, rgba(170, 178, 255, .22), transparent 64%),
+    radial-gradient(rgba(255, 92, 157, .05) 1px, transparent 1px);
   background-size: auto, auto, 26px 26px;
   background-attachment: fixed;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background-image:
-      radial-gradient(900px 520px at 10% -10%, var(--bg-grad-1), transparent 62%),
-      radial-gradient(820px 500px at 95% 2%, var(--bg-grad-2), transparent 64%),
-      radial-gradient(rgba(168, 151, 255, 0.08) 1px, transparent 1px);
-  }
-}
 
 @media (max-width: 640px) {
   body {
@@ -175,13 +167,6 @@ img {
   box-shadow: 0 12px 28px rgba(255, 92, 157, 0.36);
 }
 
-/* 深色模式的强调色更亮，主按钮文字改用深色保证对比度 */
-@media (prefers-color-scheme: dark) {
-  .btn--primary {
-    color: #2a0d22;
-    font-weight: 700;
-  }
-}
 
 /* ---------- 标签 / 胶囊 ---------- */
 .tag {
@@ -380,3 +365,5 @@ img {
 .prose-md th {
   background: var(--surface-2);
 }
+
+
