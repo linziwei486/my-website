@@ -1,4 +1,5 @@
-﻿import { makeHandler } from '../server/vercelAdapter'
+﻿import { makeHandler } from './_lib/adapter'
 
 export default makeHandler('/api/login')
+
 

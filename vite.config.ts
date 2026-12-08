@@ -1,9 +1,9 @@
-import vue from '@vitejs/plugin-vue'
+﻿import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 import { execSync } from 'node:child_process'
 import type { IncomingMessage } from 'node:http'
 
-/** 构建信息：注入到前端 */
+/** 鏋勫缓淇℃伅锛氭敞鍏ュ埌鍓嶇 */
 function gitShortSha(): string {
   try {
     return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
@@ -14,7 +14,7 @@ function gitShortSha(): string {
   }
 }
 
-/** 本地开发时提供和线上一致的 /api/*（复用 server/core.ts 的逻辑） */
+/** 鏈湴寮€鍙戞椂鎻愪緵鍜岀嚎涓婁竴鑷寸殑 /api/*锛堝鐢?server/core.ts 鐨勯€昏緫锛?*/
 function apiDevPlugin(): Plugin {
   return {
     name: 'local-api',
@@ -25,7 +25,7 @@ function apiDevPlugin(): Plugin {
         if (!url.startsWith('/api/')) return next()
         try {
           const body = await readBody(req)
-          const mod = await server.ssrLoadModule('/server/core.ts')
+          const mod = await server.ssrLoadModule('/api/_lib/core.ts')
           const result = await mod.handle({
             method: String(req.method ?? 'GET').toUpperCase(),
             path: new URL(url, 'http://localhost').pathname,
@@ -73,8 +73,8 @@ export default defineConfig({
   },
   server: {
     watch: {
-      // 编辑器保存时会先生成临时目录，忽略它们避免 watcher 崩溃（EBUSY）
-      ignored: ['**/*.tmpdir/**', '**/.*.tmpdir/**'],
+      // 缂栬緫鍣ㄤ繚瀛樻椂浼氬厛鐢熸垚涓存椂鐩綍锛屽拷鐣ュ畠浠伩鍏?watcher 宕╂簝锛圗BUSY锛?      ignored: ['**/*.tmpdir/**', '**/.*.tmpdir/**'],
     },
   },
 })
+
