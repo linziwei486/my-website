@@ -1,9 +1,11 @@
-﻿/**
- * 鍐呭鍚庡彴鐨勬牳蹇冮€昏緫锛堜笌妗嗘灦鏃犲叧锛? * - 瀛樺偍锛歏ercel KV锛圲pstash REST锛夛紱鏈湴鏃犵幆澧冨彉閲忔椂闄嶇骇涓?.data/db.json
- * - 鍥剧墖锛歏ercel Blob锛涙湰鍦伴檷绾у啓鍏?public/uploads
- * - 閴存潈锛欰DMIN_PASSWORD + HMAC 绛惧悕 Cookie
+/**
+ * 内容后台核心逻辑（与框架无关）
+ * - 内容：Vercel Blob（每次写入新文件名，读取取最新一份，绕开 CDN 缓存）
+ * - 图片：Vercel Blob；本地无环境变量时写入 public/uploads
+ * - 鉴权：ADMIN_PASSWORD + HMAC 签名 HttpOnly Cookie
  *
- * api/[...path].ts 涓庢湰鍦?Vite 涓棿浠堕兘璋冪敤杩欓噷鐨?handle()銆? */
+ * api/*.ts 与本地 Vite 中间件都调用这里的 handle()。
+ */
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -39,13 +41,15 @@ export interface Result {
 }
 
 const DOC_KEY = 'lzw:doc'
+const DOC_PREFIX = 'content/doc-'
 const COOKIE = 'lzw_session'
 const SESSION_DAYS = 7
+const KEEP_VERSIONS = 5
 
 const defaultDoc = (): Doc => ({
   site: {
-    title: '鏋楁鍞?,
-    tagline: '鍦ㄦ惌鑷繁鐨勭綉绔欍€傝繖閲岃褰曟垜鐨勫涔犮€侀」鐩紝鍜屼竴浜涜繕娌℃兂鏄庣櫧鐨勫ソ濂囧績銆?,
+    title: '林梓唯',
+    tagline: '在搭自己的网站。这里记录我的学习、项目，和一些还没想明白的好奇心。',
     about: '',
     email: '914338695@qq.com',
     github: 'https://github.com/linziwei486',
@@ -54,7 +58,7 @@ const defaultDoc = (): Doc => ({
   updatedAt: new Date().toISOString(),
 })
 
-/* ------------------------------------------------------------------ 瀛樺偍 */
+/* ------------------------------------------------------------------ KV（可选） */
 
 function kvBase(): string | undefined {
   return process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
@@ -64,37 +68,35 @@ function kvToken(): string | undefined {
   return process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN
 }
 
-function localDocPath(): string {
-  return path.join(process.cwd(), '.data', 'db.json')
-}
-
 async function redis(command: unknown[]): Promise<unknown> {
-  const base = kvBase()!
-  const token = kvToken()!
-  const res = await fetch(base, {
+  const res = await fetch(kvBase()!, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${kvToken()}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(command),
   })
-  if (!res.ok) throw new Error(`KV ${res.status}: ${await res.text()}`)
+  if (!res.ok) throw new Error(`KV ${res.status}`)
   const json = (await res.json()) as { result?: unknown }
   return json.result
 }
+
+/* ------------------------------------------------------------------ 存储 */
 
 function blobToken(): string | undefined {
   return process.env.BLOB_READ_WRITE_TOKEN
 }
 
+function localDocPath(): string {
+  return path.join(process.cwd(), '.data', 'db.json')
+}
+
 async function readDocFromBlob(token: string): Promise<Doc | null> {
   const { list } = await import('@vercel/blob')
-  const found = await list({ prefix: 'content/doc-', token, limit: 100 })
+  const found = await list({ prefix: DOC_PREFIX, token, limit: 100 })
   if (!found.blobs.length) return null
-  // 鎸変笂浼犳椂闂村彇鏈€鏂扮殑涓€浠斤紙姣忔鍐欏叆閮芥槸鏂版枃浠跺悕锛屽ぉ鐒剁粫杩?CDN 缂撳瓨锛?  const newest = [...found.blobs].sort((a, b) =>
-    a.uploadedAt < b.uploadedAt ? 1 : a.uploadedAt > b.uploadedAt ? -1 : 0,
-  )[0]
+  const newest = [...found.blobs].sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : -1))[0]
   const res = await fetch(newest.url, { cache: 'no-store' })
   if (!res.ok) return null
   return (await res.json()) as Doc
@@ -102,37 +104,32 @@ async function readDocFromBlob(token: string): Promise<Doc | null> {
 
 async function writeDocToBlob(doc: Doc, token: string): Promise<void> {
   const { put, list, del } = await import('@vercel/blob')
-  await put(`content/doc-${Date.now()}.json`, JSON.stringify(doc), {
+  await put(`${DOC_PREFIX}${Date.now()}.json`, JSON.stringify(doc), {
     access: 'public',
     token,
     contentType: 'application/json',
     addRandomSuffix: false,
     cacheControlMaxAge: 60,
   })
-  // 鍙繚鐣欐渶杩?5 浠斤紝閬垮厤鏃犻檺鍫嗙Н
   try {
-    const found = await list({ prefix: 'content/doc-', token, limit: 100 })
+    const found = await list({ prefix: DOC_PREFIX, token, limit: 100 })
     const sorted = [...found.blobs].sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : -1))
-    const stale = sorted.slice(5).map((b) => b.url)
+    const stale = sorted.slice(KEEP_VERSIONS).map((b) => b.url)
     if (stale.length) await del(stale, { token })
   } catch {
-    // 娓呯悊澶辫触涓嶅奖鍝嶄繚瀛?  }
+    /* 清理失败不影响保存 */
+  }
 }
 
 export async function readDoc(): Promise<Doc> {
   try {
     const bt = blobToken()
-    if (bt) {
-      const doc = await readDocFromBlob(bt)
-      return doc ?? defaultDoc()
-    }
+    if (bt) return (await readDocFromBlob(bt)) ?? defaultDoc()
     if (kvBase() && kvToken()) {
       const raw = (await redis(['GET', DOC_KEY])) as string | null
-      if (raw) return JSON.parse(raw) as Doc
-      return defaultDoc()
+      return raw ? (JSON.parse(raw) as Doc) : defaultDoc()
     }
-    const file = localDocPath()
-    const raw = await fs.readFile(file, 'utf8')
+    const raw = await fs.readFile(localDocPath(), 'utf8')
     return JSON.parse(raw) as Doc
   } catch {
     return defaultDoc()
@@ -151,7 +148,7 @@ export async function writeDoc(doc: Doc): Promise<Doc> {
     return next
   }
   if (process.env.VERCEL) {
-    throw new Error('杩樻病杩炴帴瀛樺偍锛氳鍦?Vercel 鈫?Storage 鍒涘缓 Blob 骞惰繛鎺ユ湰椤圭洰')
+    throw new Error('还没连接存储：请在 Vercel 创建 Blob 并连接本项目')
   }
   const file = localDocPath()
   await fs.mkdir(path.dirname(file), { recursive: true })
@@ -159,7 +156,7 @@ export async function writeDoc(doc: Doc): Promise<Doc> {
   return next
 }
 
-/* ------------------------------------------------------------------ 鍥剧墖 */
+/* ------------------------------------------------------------------ 图片 */
 
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
@@ -168,17 +165,17 @@ export async function saveImage(
   baseName: string,
 ): Promise<{ url: string; local: boolean }> {
   const match = /^data:(image\/[a-z+]+);base64,(.+)$/i.exec(dataUrl)
-  if (!match) throw new Error('鍥剧墖鏍煎紡涓嶅')
+  if (!match) throw new Error('图片格式不对')
   const mime = match[1].toLowerCase()
-  if (!ALLOWED.includes(mime)) throw new Error('鍙敮鎸?jpg / png / webp / gif')
+  if (!ALLOWED.includes(mime)) throw new Error('只支持 jpg / png / webp / gif')
   const buffer = Buffer.from(match[2], 'base64')
-  if (buffer.byteLength > 4 * 1024 * 1024) throw new Error('鍥剧墖瓒呰繃 4MB')
+  if (buffer.byteLength > 4 * 1024 * 1024) throw new Error('图片超过 4MB')
 
   const ext = mime.split('/')[1].replace('jpeg', 'jpg')
   const safe = baseName.replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'image'
   const filename = `${Date.now()}-${safe}-${randomUUID().slice(0, 6)}.${ext}`
 
-  const token = process.env.BLOB_READ_WRITE_TOKEN
+  const token = blobToken()
   if (token) {
     const { put } = await import('@vercel/blob')
     const { url } = await put(`uploads/${filename}`, buffer, {
@@ -190,16 +187,17 @@ export async function saveImage(
     return { url, local: false }
   }
 
-  // 鏈湴寮€鍙戯細鍐欒繘 public/uploads锛宒ev server 鐩存帴鑳借闂?  if (process.env.VERCEL) {
-    throw new Error('杩樻病杩炴帴 Blob 瀛樺偍锛氳鍦?Vercel 鈫?Storage 鍒涘缓 Blob 骞惰繛鎺ユ湰椤圭洰')
+  if (process.env.VERCEL) {
+    throw new Error('还没连接 Blob 存储')
   }
+
   const dir = path.join(process.cwd(), 'public', 'uploads')
   await fs.mkdir(dir, { recursive: true })
   await fs.writeFile(path.join(dir, filename), buffer)
   return { url: `/uploads/${filename}`, local: true }
 }
 
-/* ------------------------------------------------------------------ 閴存潈 */
+/* ------------------------------------------------------------------ 鉴权 */
 
 function adminPassword(): string {
   return process.env.ADMIN_PASSWORD || 'dev-password'
@@ -243,7 +241,7 @@ export function isAuthed(cookieHeader: string | undefined): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-/* ------------------------------------------------------------------ 璺敱 */
+/* ------------------------------------------------------------------ 路由 */
 
 interface Req {
   method: string
@@ -255,7 +253,7 @@ interface Req {
 export async function handle(req: Req): Promise<Result> {
   const { method, path: route } = req
 
-  // 鍏紑锛氱珯鐐瑰唴瀹?  if (route === '/api/content' && method === 'GET') {
+  if (route === '/api/content' && method === 'GET') {
     return { status: 200, body: await readDoc() }
   }
 
@@ -265,7 +263,7 @@ export async function handle(req: Req): Promise<Result> {
     const ok =
       password.length === expected.length &&
       timingSafeEqual(Buffer.from(password), Buffer.from(expected))
-    if (!ok) return { status: 401, body: { error: '瀵嗙爜涓嶅' } }
+    if (!ok) return { status: 401, body: { error: '密码不对' } }
     return { status: 200, body: { ok: true }, cookies: [makeCookie()] }
   }
 
@@ -277,15 +275,15 @@ export async function handle(req: Req): Promise<Result> {
     return { status: 200, body: { authed: isAuthed(req.cookie) } }
   }
 
-  // 闇€瑕佺櫥褰?  if (route.startsWith('/api/admin/') && !isAuthed(req.cookie)) {
-    return { status: 401, body: { error: '鏈櫥褰? } }
+  if (route.startsWith('/api/admin/') && !isAuthed(req.cookie)) {
+    return { status: 401, body: { error: '未登录' } }
   }
 
   if (route === '/api/admin/doc' && method === 'PUT') {
     const site = req.body?.site
     const articles = req.body?.articles
     if (!site || !Array.isArray(articles)) {
-      return { status: 400, body: { error: '鏁版嵁鏍煎紡涓嶅' } }
+      return { status: 400, body: { error: '数据格式不对' } }
     }
     const doc: Doc = { site, articles, updatedAt: new Date().toISOString() }
     return { status: 200, body: await writeDoc(doc) }
@@ -293,7 +291,10 @@ export async function handle(req: Req): Promise<Result> {
 
   if (route === '/api/admin/upload' && method === 'POST') {
     try {
-      const result = await saveImage(String(req.body?.dataUrl ?? ''), String(req.body?.name ?? 'image'))
+      const result = await saveImage(
+        String(req.body?.dataUrl ?? ''),
+        String(req.body?.name ?? 'image'),
+      )
       return { status: 200, body: result }
     } catch (error) {
       return { status: 400, body: { error: (error as Error).message } }
@@ -302,4 +303,3 @@ export async function handle(req: Req): Promise<Result> {
 
   return { status: 404, body: { error: 'Not Found' } }
 }
-
