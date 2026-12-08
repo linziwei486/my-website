@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-/** 白底版：角色原图直接铺（multiply 融合），气泡沿左侧围成半圆 */
+/** 白底版：角色全身完整显示（不裁切），气泡沿左侧围成半圆 */
 
 interface Bubble {
   label: string
@@ -38,9 +38,9 @@ const placed = bubbles.map((b, i) => {
     <span class="sparkle s2">✦</span>
     <span class="sparkle s3">✦</span>
 
-    <!-- 角色：白底原图，multiply 让背景融进白页面 -->
+    <!-- 角色：按视口高度完整显示，全身不裁切 -->
     <div class="char">
-      <img src="/img/hero-crop.jpg" alt="" class="char__img" />
+      <img src="/img/hero-white.jpg" alt="" class="char__img" />
     </div>
 
     <!-- 气泡半圆 -->
@@ -75,18 +75,19 @@ const placed = bubbles.map((b, i) => {
 .stage {
   position: relative;
   height: calc(100svh - 66px);
-  min-height: 620px;
+  min-height: 640px;
   overflow: hidden;
   background: #ffffff;
 }
 
-/* ---------- 角色 ---------- */
+/* ---------- 角色（全身完整） ---------- */
 .char {
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(-44%, -50%);
-  width: min(760px, 62vw);
+  transform: translate(-42%, -50%);
+  height: calc(100% - 28px);
+  aspect-ratio: 1100 / 1540;
   z-index: 1;
   pointer-events: none;
 }
@@ -94,13 +95,11 @@ const placed = bubbles.map((b, i) => {
 .char__img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: contain;
   /* 提亮让浅灰背景冲到纯白，再正片叠底融进白页面 */
-  filter: brightness(1.12) contrast(0.98) saturate(1.02);
+  filter: saturate(0.98);
   mix-blend-mode: multiply;
-  /* 四周径向淡出，彻底消除矩形边界 */
-  -webkit-mask-image: radial-gradient(58% 68% at 50% 46%, #000 42%, rgba(0,0,0,.55) 64%, transparent 86%);
-  mask-image: radial-gradient(58% 68% at 50% 46%, #000 42%, rgba(0,0,0,.55) 64%, transparent 86%);
 }
 
 /* ---------- 气泡 ---------- */
@@ -115,9 +114,9 @@ const placed = bubbles.map((b, i) => {
 
 .bubble {
   position: absolute;
-  width: 96px;
-  height: 96px;
-  margin: -48px 0 0 -48px;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
@@ -125,7 +124,7 @@ const placed = bubbles.map((b, i) => {
   justify-content: center;
   gap: 2px;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.74);
   border: 1px solid rgba(255, 92, 157, 0.38);
   box-shadow:
     0 14px 34px rgba(255, 92, 157, 0.18),
@@ -146,7 +145,7 @@ const placed = bubbles.map((b, i) => {
 }
 
 .bubble__icon {
-  font-size: 20px;
+  font-size: 19px;
   line-height: 1;
   color: var(--accent);
 }
@@ -158,21 +157,21 @@ const placed = bubbles.map((b, i) => {
 }
 
 .bubble:nth-child(1) {
-  width: 88px;
-  height: 88px;
-  margin: -44px 0 0 -44px;
-}
-
-.bubble:nth-child(3) {
-  width: 106px;
-  height: 106px;
-  margin: -53px 0 0 -53px;
-}
-
-.bubble:nth-child(5) {
   width: 84px;
   height: 84px;
   margin: -42px 0 0 -42px;
+}
+
+.bubble:nth-child(3) {
+  width: 102px;
+  height: 102px;
+  margin: -51px 0 0 -51px;
+}
+
+.bubble:nth-child(5) {
+  width: 80px;
+  height: 80px;
+  margin: -40px 0 0 -40px;
 }
 
 @keyframes float {
@@ -185,7 +184,7 @@ const placed = bubbles.map((b, i) => {
   }
 }
 
-/* ---------- 星点装饰 ---------- */
+/* ---------- 星点 ---------- */
 .sparkle {
   color: var(--accent);
   opacity: 0.45;
@@ -208,7 +207,7 @@ const placed = bubbles.map((b, i) => {
 }
 
 .sparkle.s3 {
-  top: 30%;
+  top: 28%;
   left: 76%;
   font-size: 14px;
   animation-delay: 1.9s;
@@ -218,7 +217,11 @@ const placed = bubbles.map((b, i) => {
 /* ---------- 平板 / 手机 ---------- */
 @media (max-width: 1024px) {
   .arc {
-    left: 36%;
+    left: 34%;
+  }
+
+  .char {
+    transform: translate(-38%, -50%);
   }
 }
 
@@ -226,30 +229,29 @@ const placed = bubbles.map((b, i) => {
   .stage {
     height: auto;
     min-height: 0;
-    padding: 0 0 28px;
+    padding: 0 0 26px;
     display: flex;
     flex-direction: column;
+    align-items: center;
   }
 
+  /* 手机：全身显示，高度按视口比例 */
   .char {
     position: relative;
     left: 0;
     top: 0;
     transform: none;
-    width: 100%;
-    margin-top: 4px;
-  }
-
-  .char__img {
-    width: 118%;
-    margin-left: -9%;
+    height: 58svh;
+    min-height: 340px;
+    aspect-ratio: 1100 / 1540;
+    margin-top: 6px;
   }
 
   .arc {
     position: static;
-    width: auto;
+    width: calc(100% - 40px);
     height: auto;
-    margin: 20px 20px 0;
+    margin: 18px 20px 0;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 8px;
@@ -266,7 +268,7 @@ const placed = bubbles.map((b, i) => {
   }
 
   .bubble__icon {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .bubble__label {
