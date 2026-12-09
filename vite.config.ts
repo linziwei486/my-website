@@ -1,4 +1,4 @@
-﻿import vue from '@vitejs/plugin-vue'
+import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 import { execSync } from 'node:child_process'
 import type { IncomingMessage } from 'node:http'
@@ -26,11 +26,13 @@ function apiDevPlugin(): Plugin {
         try {
           const body = await readBody(req)
           const mod = await server.ssrLoadModule('/api/_lib/core.ts')
+          const parsed = new URL(url, 'http://localhost')
           const result = await mod.handle({
             method: String(req.method ?? 'GET').toUpperCase(),
-            path: new URL(url, 'http://localhost').pathname,
+            path: parsed.pathname,
             body,
             cookie: req.headers.cookie,
+            query: Object.fromEntries(parsed.searchParams.entries()),
           })
           if (result.cookies?.length) res.setHeader('Set-Cookie', result.cookies)
           res.setHeader('Content-Type', 'application/json; charset=utf-8')

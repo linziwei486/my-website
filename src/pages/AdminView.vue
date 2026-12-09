@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { content, applyDoc, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
@@ -20,7 +20,7 @@ const password = ref('')
 const loginError = ref('')
 const logging = ref(false)
 
-const tab = ref<'articles' | 'site'>('articles')
+const tab = ref<'articles' | 'site' | 'comments'>('articles')
 const selected = ref<number>(-1)
 const saving = ref(false)
 const message = ref('')
@@ -28,6 +28,17 @@ const errorMessage = ref('')
 const preview = ref(false)
 const uploading = ref(false)
 const cropSrc = ref('')
+interface AdminComment {
+  id: string
+  slug: string
+  nickname: string
+  avatar: string
+  text: string
+  createdAt: string
+  replyTo?: string
+}
+const allComments = ref<AdminComment[]>([])
+const commentsLoading = ref(false)
 const newPassword = ref('')
 const pwMessage = ref('')
 
@@ -273,6 +284,42 @@ function onPickBody(event: Event): void {
   input.value = ''
 }
 
+async function openComments(): Promise<void> {
+  tab.value = 'comments'
+  commentsLoading.value = true
+  try {
+    const res = await fetch('/api/admin/comments', { cache: 'no-store' })
+    if (!res.ok) throw new Error('加载失败')
+    const data = (await res.json()) as { comments: AdminComment[] }
+    allComments.value = data.comments ?? []
+  } catch (e) {
+    errorMessage.value = (e as Error).message
+  } finally {
+    commentsLoading.value = false
+  }
+}
+
+async function removeComment(item: AdminComment): Promise<void> {
+  if (!window.confirm(`删除 ${item.nickname} 的这条留言？`)) return
+  try {
+    const res = await fetch('/api/admin/comments', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: item.slug, id: item.id }),
+    })
+    if (!res.ok) throw new Error('删除失败')
+    allComments.value = allComments.value.filter((c) => c.id !== item.id)
+  } catch (e) {
+    errorMessage.value = (e as Error).message
+  }
+}
+
+function shortTime(iso: string): string {
+  const d = new Date(iso)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 async function changePassword(): Promise<void> {
   pwMessage.value = ''
   if (newPassword.value.length < 6) {
@@ -366,6 +413,9 @@ onMounted(checkSession)
         <button class="tab" :class="{ 'is-active': tab === 'site' }" @click="tab = 'site'">
           站点文案
         </button>
+        <button class="tab" :class="{ 'is-active': tab === 'comments' }" @click="openComments">
+          留言 <span class="tab__count">{{ allComments.length }}</span>
+        </button>
       </div>
 
       <!-- 文章 -->
@@ -456,8 +506,27 @@ onMounted(checkSession)
         </div>
       </div>
 
+      <!-- 留言管理 -->
+      <div v-else-if="tab === 'comments'" class="comments-admin">
+        <p v-if="commentsLoading" class="hint">加载中…</p>
+        <p v-else-if="!allComments.length" class="hint">还没有留言</p>
+        <template v-else>
+          <div v-for="item in allComments" :key="item.id" class="cmt">
+            <div class="cmt__body">
+              <div class="cmt__top">
+                <span class="cmt__nick">{{ item.nickname }}</span>
+                <span class="cmt__slug">/{{ item.slug }}</span>
+                <time class="cmt__time">{{ shortTime(item.createdAt) }}</time>
+              </div>
+              <p class="cmt__text">{{ item.text }}</p>
+            </div>
+            <button class="btn btn--sm btn--ghost" type="button" @click="removeComment(item)">删除</button>
+          </div>
+        </template>
+      </div>
+
       <!-- 站点文案 -->
-      <div v-else class="site">
+      <div v-else-if="tab === 'site'" class="site">
         <label class="field">
           <span>站点标题（首页大字）</span>
           <input v-model="draft.site.title" class="input" />
@@ -517,6 +586,57 @@ onMounted(checkSession)
 </template>
 
 <style scoped>
+.comments-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cmt {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.cmt__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cmt__top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cmt__nick {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.cmt__slug {
+  font-size: 12px;
+  color: var(--accent-2);
+}
+
+.cmt__time {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.cmt__text {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #4a4460;
+  word-break: break-word;
+}
 .avatar-card {
   display: flex;
   align-items: center;
@@ -932,6 +1052,8 @@ onMounted(checkSession)
   }
 }
 </style>
+
+
 
 
 

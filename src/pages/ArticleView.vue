@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { content, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
+import CommentSection from '../components/CommentSection.vue'
 
 loadContent()
 
@@ -41,6 +42,8 @@ function formatDate(value: string): string {
       <img v-if="article.cover" :src="article.cover" :alt="article.title" class="cover" />
 
       <div class="body prose-md" v-html="html"></div>
+
+      <CommentSection :slug="String(route.params.slug)" />
 
       <nav v-if="prev || next" class="pager" aria-label="文章导航">
         <RouterLink v-if="prev" :to="`/articles/${prev.slug}`" class="pager__item">

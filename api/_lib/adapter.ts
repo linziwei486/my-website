@@ -1,4 +1,4 @@
-﻿import { handle } from './core.js'
+import { handle } from './core.js'
 
 /** Vercel Node 鍑芥暟涓庢湰鍦板紑鍙戝叡鐢ㄧ殑璇锋眰閫傞厤 */
 export function makeHandler(route: string) {
@@ -18,6 +18,10 @@ export function makeHandler(route: string) {
         path: route,
         body,
         cookie: req.headers?.cookie,
+        query: req.query,
+        ip: String(
+          req.headers?.['x-forwarded-for'] ?? req.socket?.remoteAddress ?? '',
+        ).split(',')[0],
       })
 
       if (result.cookies?.length) res.setHeader('Set-Cookie', result.cookies)

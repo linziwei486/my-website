@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 内容后台核心逻辑（与框架无关）
  * - 内容：Vercel Blob（每次写入新文件名，读取取最新一份，绕开 CDN 缓存）
  * - 图片：Vercel Blob；本地无环境变量时写入 public/uploads
@@ -317,11 +317,206 @@ export function isAuthed(cookieHeader: string | undefined): boolean {
 
 /* ------------------------------------------------------------------ 路由 */
 
+/* ---------------- 评论 ---------------- */
+
+const COMMENT_PREFIX = 'comments/'
+export const AVATAR_IDS = [
+  'cat',
+  'rabbit',
+  'panda',
+  'fox',
+  'sakura',
+  'star',
+  'clover',
+  'penguin',
+] as const
+
+export interface Comment {
+  id: string
+  slug: string
+  nickname: string
+  avatar: string
+  text: string
+  createdAt: string
+  replyTo?: string
+}
+
+const lastPostByIp = new Map<string, number>()
+
+function cleanText(value: unknown, max: number): string {
+  return String(value ?? '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+}
+
+export async function readComments(slug: string): Promise<Comment[]> {
+  const safeSlug = slug.replace(/[^a-zA-Z0-9_-]/g, '')
+  if (!safeSlug) return []
+  const bt = blobToken()
+  if (bt) {
+    const { list } = await import('@vercel/blob')
+    const found = await list({ prefix: `${COMMENT_PREFIX}${safeSlug}/`, token: bt, limit: 500 })
+    const rows = await Promise.all(
+      found.blobs.map(async (b) => {
+        try {
+          const res = await fetch(b.url, { cache: 'no-store' })
+          if (!res.ok) return null
+          return (await res.json()) as Comment
+        } catch {
+          return null
+        }
+      }),
+    )
+    return (rows.filter(Boolean) as Comment[]).sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : 1,
+    )
+  }
+  try {
+    const raw = await fs.readFile(
+      path.join(process.cwd(), '.data', 'comments', `${safeSlug}.json`),
+      'utf8',
+    )
+    return JSON.parse(raw) as Comment[]
+  } catch {
+    return []
+  }
+}
+
+export async function addComment(input: {
+  slug: string
+  nickname: string
+  avatar: string
+  text: string
+  replyTo?: string
+  ip?: string
+}): Promise<{ ok: true; comment: Comment } | { ok: false; error: string }> {
+  const slug = input.slug.replace(/[^a-zA-Z0-9_-]/g, '')
+  if (!slug) return { ok: false, error: '文章不存在' }
+
+  const nickname = cleanText(input.nickname, 20)
+  const text = cleanText(input.text, 500)
+  const avatar = AVATAR_IDS.includes(input.avatar as (typeof AVATAR_IDS)[number])
+    ? input.avatar
+    : 'cat'
+
+  if (!nickname) return { ok: false, error: '请填昵称' }
+  if (text.length < 1) return { ok: false, error: '留言不能为空' }
+
+  // 简单限流：同一 IP 30 秒一条（本地开发没有 IP，跳过）
+  const ip = input.ip || ''
+  const now = Date.now()
+  if (ip) {
+    const last = lastPostByIp.get(ip) ?? 0
+    if (now - last < 30_000) {
+      return { ok: false, error: '发得太快了，30 秒后再试' }
+    }
+    lastPostByIp.set(ip, now)
+  }
+
+  const comment: Comment = {
+    id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+    slug,
+    nickname,
+    avatar,
+    text,
+    createdAt: new Date(now).toISOString(),
+    ...(input.replyTo ? { replyTo: cleanText(input.replyTo, 40) } : {}),
+  }
+
+  const bt = blobToken()
+  if (bt) {
+    const { put } = await import('@vercel/blob')
+    await put(`${COMMENT_PREFIX}${slug}/${comment.id}.json`, JSON.stringify(comment), {
+      access: 'public',
+      token: bt,
+      contentType: 'application/json',
+      addRandomSuffix: false,
+    })
+  } else {
+    const dir = path.join(process.cwd(), '.data', 'comments')
+    await fs.mkdir(dir, { recursive: true })
+    const file = path.join(dir, `${slug}.json`)
+    let list: Comment[] = []
+    try {
+      list = JSON.parse(await fs.readFile(file, 'utf8'))
+    } catch {
+      list = []
+    }
+    list.push(comment)
+    await fs.writeFile(file, JSON.stringify(list), 'utf8')
+  }
+
+  return { ok: true, comment }
+}
+
+export async function readAllComments(): Promise<Comment[]> {
+  const bt = blobToken()
+  if (bt) {
+    const { list } = await import('@vercel/blob')
+    const found = await list({ prefix: COMMENT_PREFIX, token: bt, limit: 500 })
+    const rows = await Promise.all(
+      found.blobs.map(async (b) => {
+        try {
+          const res = await fetch(b.url, { cache: 'no-store' })
+          if (!res.ok) return null
+          return (await res.json()) as Comment
+        } catch {
+          return null
+        }
+      }),
+    )
+    return (rows.filter(Boolean) as Comment[]).sort((a, b) =>
+      a.createdAt < b.createdAt ? 1 : -1,
+    )
+  }
+  try {
+    const dir = path.join(process.cwd(), '.data', 'comments')
+    const files = await fs.readdir(dir)
+    const all: Comment[] = []
+    for (const file of files) {
+      if (!file.endsWith('.json')) continue
+      try {
+        all.push(...(JSON.parse(await fs.readFile(path.join(dir, file), 'utf8')) as Comment[]))
+      } catch {
+        /* 跳过坏文件 */
+      }
+    }
+    return all.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+  } catch {
+    return []
+  }
+}
+
+export async function deleteComment(slug: string, id: string): Promise<boolean> {  const safeSlug = slug.replace(/[^a-zA-Z0-9_-]/g, '')
+  if (!safeSlug || !id) return false
+  const bt = blobToken()
+  if (bt) {
+    const { list, del } = await import('@vercel/blob')
+    const found = await list({ prefix: `${COMMENT_PREFIX}${safeSlug}/${id}`, token: bt, limit: 10 })
+    if (!found.blobs.length) return false
+    await del(found.blobs.map((b) => b.url), { token: bt })
+    return true
+  }
+  const file = path.join(process.cwd(), '.data', 'comments', `${safeSlug}.json`)
+  try {
+    const list = JSON.parse(await fs.readFile(file, 'utf8')) as Comment[]
+    const next = list.filter((c) => c.id !== id)
+    await fs.writeFile(file, JSON.stringify(next), 'utf8')
+    return next.length !== list.length
+  } catch {
+    return false
+  }
+}
+
 interface Req {
   method: string
   path: string
   body: any
   cookie?: string
+  query?: Record<string, string | string[] | undefined>
+  ip?: string
 }
 
 export async function handle(req: Req): Promise<Result> {
@@ -372,6 +567,39 @@ export async function handle(req: Req): Promise<Result> {
     }
   }
 
+  // ---------- 评论 ----------
+  if (route === '/api/comments' && method === 'GET') {
+    const raw = req.query?.slug
+    const slug = Array.isArray(raw) ? raw[0] : String(raw ?? '')
+    if (!slug) return { status: 400, body: { error: '缺少 slug' } }
+    return { status: 200, body: { comments: await readComments(slug) } }
+  }
+
+  if (route === '/api/comments' && method === 'POST') {
+    const result = await addComment({
+      slug: String(req.body?.slug ?? ''),
+      nickname: String(req.body?.nickname ?? ''),
+      avatar: String(req.body?.avatar ?? ''),
+      text: String(req.body?.text ?? ''),
+      replyTo: req.body?.replyTo ? String(req.body.replyTo) : undefined,
+      ip: req.ip,
+    })
+    if (!result.ok) return { status: 400, body: { error: result.error } }
+    return { status: 200, body: { ok: true, comment: result.comment } }
+  }
+
+  // 删除评论（需登录）
+  if (route === '/api/admin/comments' && method === 'DELETE') {
+    const ok = await deleteComment(String(req.body?.slug ?? ''), String(req.body?.id ?? ''))
+    if (!ok) return { status: 400, body: { error: '删除失败' } }
+    return { status: 200, body: { ok: true } }
+  }
+
+  // 全部留言（需登录，后台管理用）
+  if (route === '/api/admin/comments' && method === 'GET') {
+    return { status: 200, body: { comments: await readAllComments() } }
+  }
+
   // 修改后台密码（需已登录）
   if (route === '/api/admin/password' && method === 'POST') {
     const next = String(req.body?.newPassword ?? '')
@@ -382,6 +610,7 @@ export async function handle(req: Req): Promise<Result> {
 
   return { status: 404, body: { error: 'Not Found' } }
 }
+
 
 
 
