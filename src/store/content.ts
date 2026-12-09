@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from 'vue'
+﻿import { computed, reactive, ref } from 'vue'
 
 export interface Site {
   title: string
@@ -20,6 +20,19 @@ export interface Site {
   tags?: string[]
   /** 关于页「简单情况」条目 */
   facts?: { label: string; value: string }[]
+  /** 各页面大标题 */
+  aboutTitle?: string
+  articlesTitle?: string
+  projectsTitle?: string
+}
+
+export interface Project {
+  id: string
+  icon: string
+  title: string
+  status: string
+  desc: string
+  link?: string
 }
 
 export interface Article {
@@ -35,6 +48,7 @@ export interface Article {
 export interface Doc {
   site: Site
   articles: Article[]
+  projects?: Project[]
   updatedAt: string
 }
 
@@ -95,6 +109,8 @@ export function applyDoc(doc: Doc): void {
   state.updatedAt = doc.updatedAt ?? new Date().toISOString()
   loaded = true
 }
+
+
 
 
 

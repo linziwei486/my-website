@@ -1,33 +1,41 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import type { Project } from '../store/content'
+import { content, loadContent } from '../store/content'
 import { authed, checkSession, login } from '../store/session'
 
-const planned = [
-  {
-    icon: '◈',
-    title: '3D 建模作品',
-    status: '整理中',
-    desc: '用 Blender 做的模型，之后会转成 glTF 放到网页里，可以直接拖动旋转查看。',
-  },
-  {
-    icon: '▷',
-    title: '视频作品',
-    status: '整理中',
-    desc: '剪辑过的短片与练习，采用外链嵌入的方式，不占用网站流量。',
-  },
-  {
-    icon: '✦',
-    title: '这个网站本身',
-    status: '进行中',
-    desc: 'Vue 3 + Vite + TypeScript 从零搭建，代码放在 GitHub 上，可以当作一个开源项目看。',
-  },
-]
+loadContent()
 
+const projects = ref<Project[]>([])
+const loading = ref(false)
 const password = ref('')
 const error = ref('')
 const busy = ref(false)
 
-onMounted(() => void checkSession())
+const site = content.site
+
+async function fetchProjects(): Promise<void> {
+  loading.value = true
+  try {
+    const res = await fetch('/api/projects', { cache: 'no-store' })
+    if (res.status === 401) {
+      authed.value = false
+      return
+    }
+    if (!res.ok) throw new Error('加载失败')
+    const data = (await res.json()) as { projects: Project[] }
+    projects.value = data.projects ?? []
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(async () => {
+  const ok = await checkSession()
+  if (ok) await fetchProjects()
+})
 
 async function submit(): Promise<void> {
   if (busy.value) return
@@ -40,28 +48,34 @@ async function submit(): Promise<void> {
     return
   }
   password.value = ''
+  await fetchProjects()
 }
 </script>
 
 <template>
   <div class="container">
-    <!-- 已登录：正常显示 -->
+    <!-- 已登录 -->
     <template v-if="authed">
       <section class="head">
-        <h1>作品</h1>
+        <h1>{{ site.projectsTitle || '作品' }}</h1>
         <p class="intro">
           这里会放我做出来的东西：建模、视频，以及这个网站本身。目前还在整理，先把位置留好。
         </p>
       </section>
 
-      <section class="grid">
-        <article v-for="item in planned" :key="item.title" class="card item">
+      <p v-if="loading" class="hint">加载中…</p>
+
+      <section v-else class="grid">
+        <article v-for="item in projects" :key="item.id" class="card item">
           <div class="item__top">
             <span class="item__icon">{{ item.icon }}</span>
             <span class="tag">{{ item.status }}</span>
           </div>
           <h2>{{ item.title }}</h2>
           <p class="item__desc">{{ item.desc }}</p>
+          <a v-if="item.link" :href="item.link" class="item__link" target="_blank" rel="noopener">
+            查看 ↗
+          </a>
         </article>
       </section>
 
@@ -142,6 +156,13 @@ async function submit(): Promise<void> {
   line-height: 1.8;
   color: var(--text-muted);
   margin: 0;
+}
+
+.item__link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--accent);
 }
 
 .hint {

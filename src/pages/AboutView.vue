@@ -34,7 +34,7 @@ const facts = computed(() =>
 <template>
   <div class="container">
     <section class="head">
-      <h1>关于我</h1>
+      <h1>{{ site.aboutTitle || "关于我" }}</h1>
       <p class="sub">{{ site.aboutSubtitle || "✦ 一个还在长大的前端新人" }}</p>
     </section>
 

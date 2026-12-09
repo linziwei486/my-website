@@ -28,9 +28,43 @@ export interface Article {
   cover?: string
 }
 
+export interface Project {
+  id: string
+  icon: string
+  title: string
+  status: string
+  desc: string
+  link?: string
+}
+
+export const DEFAULT_PROJECTS: Project[] = [
+  {
+    id: 'p1',
+    icon: '◈',
+    title: '3D 建模作品',
+    status: '整理中',
+    desc: '用 Blender 做的模型，之后会转成 glTF 放到网页里，可以直接拖动旋转查看。',
+  },
+  {
+    id: 'p2',
+    icon: '▷',
+    title: '视频作品',
+    status: '整理中',
+    desc: '剪辑过的短片与练习，采用外链嵌入的方式，不占用网站流量。',
+  },
+  {
+    id: 'p3',
+    icon: '✦',
+    title: '这个网站本身',
+    status: '进行中',
+    desc: 'Vue 3 + Vite + TypeScript 从零搭建，代码放在 GitHub 上，可以当作一个开源项目看。',
+  },
+]
+
 export interface Doc {
   site: Site
   articles: Article[]
+  projects?: Project[]
   updatedAt: string
 }
 
@@ -563,7 +597,20 @@ export async function handle(req: Req): Promise<Result> {
   const { method, path: route } = req
 
   if (route === '/api/content' && method === 'GET') {
-    return { status: 200, body: await readDoc() }
+    const doc = await readDoc()
+    if (!isAuthed(req.cookie)) {
+      const { projects: _hidden, ...rest } = doc
+      return { status: 200, body: rest }
+    }
+    return { status: 200, body: doc }
+  }
+
+  // 作品列表：仅开发者可见
+  if (route === '/api/projects' && method === 'GET') {
+    if (!isAuthed(req.cookie)) return { status: 401, body: { error: '未登录' } }
+    const doc = await readDoc()
+    const projects = doc.projects?.length ? doc.projects : DEFAULT_PROJECTS
+    return { status: 200, body: { projects } }
   }
 
   if (route === '/api/login' && method === 'POST') {
@@ -591,7 +638,8 @@ export async function handle(req: Req): Promise<Result> {
     if (!site || !Array.isArray(articles)) {
       return { status: 400, body: { error: '数据格式不对' } }
     }
-    const doc: Doc = { site, articles, updatedAt: new Date().toISOString() }
+    const projects = Array.isArray(req.body?.projects) ? (req.body.projects as Project[]) : undefined
+    const doc: Doc = { site, articles, projects, updatedAt: new Date().toISOString() }
     return { status: 200, body: await writeDoc(doc) }
   }
 

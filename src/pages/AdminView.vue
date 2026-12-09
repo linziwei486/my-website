@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { content, applyDoc, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
+import type { Project } from '../store/content'
 import AvatarCropper from '../components/AvatarCropper.vue'
 import { compressImage } from '../utils/image'
 
@@ -20,7 +21,7 @@ const password = ref('')
 const loginError = ref('')
 const logging = ref(false)
 
-const tab = ref<'articles' | 'site' | 'comments'>('articles')
+const tab = ref<'articles' | 'site' | 'comments' | 'projects'>('articles')
 const selected = ref<number>(-1)
 const saving = ref(false)
 const message = ref('')
@@ -42,9 +43,14 @@ const commentsLoading = ref(false)
 const newPassword = ref('')
 const pwMessage = ref('')
 
-const draft = reactive<{ site: Record<string, string>; articles: DraftArticle[] }>({
+const draft = reactive<{
+  site: Record<string, any>
+  articles: DraftArticle[]
+  projects: Project[]
+}>({
   site: { title: '', tagline: '', about: '', email: '', github: '' },
   articles: [],
+  projects: [],
 })
 
 const editing = computed(() => (selected.value >= 0 ? draft.articles[selected.value] : null))
@@ -72,7 +78,11 @@ function fillDraft(): void {
     aboutSubtitle: content.state.site.aboutSubtitle ?? '',
     tags: (content.state.site.tags ?? []).join(', '),
     factsText: (content.state.site.facts ?? []).map((f) => f.label + ' | ' + f.value).join('\n'),
+    aboutTitle: content.state.site.aboutTitle ?? '',
+    articlesTitle: content.state.site.articlesTitle ?? '',
+    projectsTitle: content.state.site.projectsTitle ?? '',
   }
+  draft.projects = (content.state.projects ?? []).map((item) => ({ ...item }))
   draft.articles = content.state.articles.map((item) => ({
     slug: item.slug,
     title: item.title,
@@ -176,19 +186,23 @@ async function save(): Promise<void> {
   try {
     const sitePayload = {
       ...draft.site,
-      tags: (draft.site.tags ?? '')
+      tags: String(draft.site.tags ?? '')
         .split(',')
-        .map((t) => t.trim())
+        .map((t: string) => t.trim())
         .filter(Boolean),
       facts: String((draft.site as { factsText?: string }).factsText ?? '')
         .split('\n')
-        .map((line) => line.split('|'))
-        .filter((parts) => parts.length >= 2 && parts[0].trim())
-        .map((parts) => ({ label: parts[0].trim(), value: parts.slice(1).join('|').trim() })),
+        .map((line: string) => line.split('|'))
+        .filter((parts: string[]) => parts.length >= 2 && parts[0].trim())
+        .map((parts: string[]) => ({
+          label: parts[0].trim(),
+          value: parts.slice(1).join('|').trim(),
+        })),
     }
     delete (sitePayload as { factsText?: string }).factsText
     const payload = {
       site: sitePayload,
+      projects: draft.projects,
       articles: draft.articles.map((item) => ({
         slug: item.slug.trim(),
         title: item.title.trim(),
@@ -301,6 +315,22 @@ function onPickBody(event: Event): void {
   const file = input.files?.[0]
   if (file) void uploadFile(file, 'body')
   input.value = ''
+}
+
+function addProject(): void {
+  draft.projects.push({
+    id: 'p' + Date.now().toString(36),
+    icon: '✦',
+    title: '新作品',
+    status: '整理中',
+    desc: '',
+    link: '',
+  })
+}
+
+function removeProject(index: number): void {
+  if (!window.confirm('删除这个作品？')) return
+  draft.projects.splice(index, 1)
 }
 
 async function openComments(): Promise<void> {
@@ -432,6 +462,9 @@ onMounted(checkSession)
         <button class="tab" :class="{ 'is-active': tab === 'site' }" @click="tab = 'site'">
           站点文案
         </button>
+        <button class="tab" :class="{ 'is-active': tab === 'projects' }" @click="tab = 'projects'">
+          作品 <span class="tab__count">{{ draft.projects.length }}</span>
+        </button>
         <button class="tab" :class="{ 'is-active': tab === 'comments' }" @click="openComments">
           留言 <span class="tab__count">{{ allComments.length }}</span>
         </button>
@@ -525,6 +558,37 @@ onMounted(checkSession)
         </div>
       </div>
 
+      <!-- 作品管理 -->
+      <div v-else-if="tab === 'projects'" class="projects-admin">
+        <button class="btn btn--primary new" type="button" @click="addProject">＋ 新增作品</button>
+        <p v-if="!draft.projects.length" class="hint">还没有作品，点上面新增</p>
+        <div v-for="(item, i) in draft.projects" :key="item.id" class="proj">
+          <div class="proj__row">
+            <label class="field field--tiny">
+              <span>图标</span>
+              <input v-model="item.icon" class="input" maxlength="4" />
+            </label>
+            <label class="field">
+              <span>标题</span>
+              <input v-model="item.title" class="input" />
+            </label>
+            <label class="field field--tiny">
+              <span>状态</span>
+              <input v-model="item.status" class="input" placeholder="整理中" />
+            </label>
+            <button class="btn btn--sm btn--ghost" type="button" @click="removeProject(i)">删除</button>
+          </div>
+          <label class="field">
+            <span>简介</span>
+            <textarea v-model="item.desc" class="input textarea" rows="2"></textarea>
+          </label>
+          <label class="field">
+            <span>链接（可选）</span>
+            <input v-model="item.link" class="input" placeholder="https://…" />
+          </label>
+        </div>
+      </div>
+
       <!-- 留言管理 -->
       <div v-else-if="tab === 'comments'" class="comments-admin">
         <p v-if="commentsLoading" class="hint">加载中…</p>
@@ -568,6 +632,20 @@ onMounted(checkSession)
             <input v-model="draft.site.devHint" class="input" placeholder="需要密码 · 可增删文章" />
           </label>
         </div>
+        <div class="grid">
+          <label class="field">
+            <span>关于页大标题</span>
+            <input v-model="draft.site.aboutTitle" class="input" placeholder="关于我" />
+          </label>
+          <label class="field">
+            <span>文章页大标题</span>
+            <input v-model="draft.site.articlesTitle" class="input" placeholder="文章" />
+          </label>
+        </div>
+        <label class="field">
+          <span>作品页大标题</span>
+          <input v-model="draft.site.projectsTitle" class="input" placeholder="作品" />
+        </label>
         <label class="field">
           <span>关于页副标题</span>
           <input v-model="draft.site.aboutSubtitle" class="input" placeholder="✦ 一个还在长大的前端新人" />
@@ -636,6 +714,37 @@ onMounted(checkSession)
 </template>
 
 <style scoped>
+.projects-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.proj {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.proj__row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.proj__row .field {
+  flex: 1 1 160px;
+}
+
+.proj__row .field--tiny {
+  flex: 0 0 86px;
+}
+
 .comments-admin {
   display: flex;
   flex-direction: column;
@@ -1102,6 +1211,7 @@ onMounted(checkSession)
   }
 }
 </style>
+
 
 
 

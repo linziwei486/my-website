@@ -11,7 +11,7 @@ const list = computed(() => content.articles.value)
 <template>
   <div class="container">
     <section class="head">
-      <h1>文章</h1>
+      <h1>{{ content.site.value.articlesTitle || "文章" }}</h1>
       <p class="count">
         <template v-if="list.length">共 {{ list.length }} 篇 · 按时间倒序</template>
         <template v-else>这里会放我写的东西</template>
