@@ -6,7 +6,7 @@
  *
  * api/*.ts 与本地 Vite 中间件都调用这里的 handle()。
  */
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 
@@ -41,6 +41,7 @@ export interface Result {
 }
 
 const DOC_KEY = 'lzw:doc'
+const AUTH_PREFIX = 'auth/pw-'
 const DOC_PREFIX = 'content/doc-'
 const COOKIE = 'lzw_session'
 const SESSION_DAYS = 7
@@ -203,6 +204,79 @@ function adminPassword(): string {
   return process.env.ADMIN_PASSWORD || 'dev-password'
 }
 
+/* ---------------- 密码（可在线修改，存私有随机路径） ---------------- */
+
+interface AuthConfig {
+  salt: string
+  hash: string
+  updatedAt: string
+}
+
+function hashPassword(password: string, salt: string): string {
+  return scryptSync(password, salt, 64).toString('hex')
+}
+
+async function readAuthConfig(): Promise<AuthConfig | null> {
+  try {
+    const bt = blobToken()
+    if (bt) {
+      const { list } = await import('@vercel/blob')
+      const found = await list({ prefix: AUTH_PREFIX, token: bt, limit: 100 })
+      if (!found.blobs.length) return null
+      const newest = [...found.blobs].sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : -1))[0]
+      const res = await fetch(newest.url, { cache: 'no-store' })
+      if (!res.ok) return null
+      return (await res.json()) as AuthConfig
+    }
+    const raw = await fs.readFile(path.join(process.cwd(), '.data', 'auth.json'), 'utf8')
+    return JSON.parse(raw) as AuthConfig
+  } catch {
+    return null
+  }
+}
+
+async function writeAuthConfig(password: string): Promise<void> {
+  const salt = randomBytes(16).toString('hex')
+  const cfg: AuthConfig = {
+    salt,
+    hash: hashPassword(password, salt),
+    updatedAt: new Date().toISOString(),
+  }
+  const bt = blobToken()
+  if (bt) {
+    const { put, list, del } = await import('@vercel/blob')
+    await put(`${AUTH_PREFIX}${Date.now()}.json`, JSON.stringify(cfg), {
+      access: 'public',
+      token: bt,
+      contentType: 'application/json',
+      addRandomSuffix: true,
+    })
+    try {
+      const found = await list({ prefix: AUTH_PREFIX, token: bt, limit: 100 })
+      const sorted = [...found.blobs].sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : -1))
+      const stale = sorted.slice(3).map((b) => b.url)
+      if (stale.length) await del(stale, { token: bt })
+    } catch {
+      /* 清理失败不影响 */
+    }
+    return
+  }
+  const dir = path.join(process.cwd(), '.data')
+  await fs.mkdir(dir, { recursive: true })
+  await fs.writeFile(path.join(dir, 'auth.json'), JSON.stringify(cfg), 'utf8')
+}
+
+export async function verifyPassword(input: string): Promise<boolean> {
+  const cfg = await readAuthConfig()
+  if (cfg) {
+    const got = Buffer.from(hashPassword(input, cfg.salt), 'hex')
+    const want = Buffer.from(cfg.hash, 'hex')
+    return got.length === want.length && timingSafeEqual(got, want)
+  }
+  const expected = adminPassword()
+  return input.length === expected.length && timingSafeEqual(Buffer.from(input), Buffer.from(expected))
+}
+
 function secret(): string {
   return process.env.SESSION_SECRET || `lzw-secret-${adminPassword()}`
 }
@@ -259,10 +333,7 @@ export async function handle(req: Req): Promise<Result> {
 
   if (route === '/api/login' && method === 'POST') {
     const password = String(req.body?.password ?? '')
-    const expected = adminPassword()
-    const ok =
-      password.length === expected.length &&
-      timingSafeEqual(Buffer.from(password), Buffer.from(expected))
+    const ok = await verifyPassword(password)
     if (!ok) return { status: 401, body: { error: '密码不对' } }
     return { status: 200, body: { ok: true }, cookies: [makeCookie()] }
   }
@@ -301,5 +372,14 @@ export async function handle(req: Req): Promise<Result> {
     }
   }
 
+  // 修改后台密码（需已登录）
+  if (route === '/api/admin/password' && method === 'POST') {
+    const next = String(req.body?.newPassword ?? '')
+    if (next.length < 6) return { status: 400, body: { error: '新密码至少 6 位' } }
+    await writeAuthConfig(next)
+    return { status: 200, body: { ok: true } }
+  }
+
   return { status: 404, body: { error: 'Not Found' } }
 }
+

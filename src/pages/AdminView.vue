@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { content, applyDoc, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
@@ -26,6 +26,8 @@ const message = ref('')
 const errorMessage = ref('')
 const preview = ref(false)
 const uploading = ref(false)
+const newPassword = ref('')
+const pwMessage = ref('')
 
 const draft = reactive<{ site: Record<string, string>; articles: DraftArticle[] }>({
   site: { title: '', tagline: '', about: '', email: '', github: '' },
@@ -228,6 +230,29 @@ function onPickBody(event: Event): void {
   input.value = ''
 }
 
+async function changePassword(): Promise<void> {
+  pwMessage.value = ''
+  if (newPassword.value.length < 6) {
+    pwMessage.value = '新密码至少 6 位'
+    return
+  }
+  try {
+    const res = await fetch('/api/admin/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPassword: newPassword.value }),
+    })
+    if (!res.ok) {
+      const json = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(json.error ?? '修改失败')
+    }
+    pwMessage.value = '密码已修改，下次用新密码登录'
+    newPassword.value = ''
+  } catch (e) {
+    pwMessage.value = (e as Error).message
+  }
+}
+
 onMounted(checkSession)
 </script>
 
@@ -391,6 +416,21 @@ onMounted(checkSession)
         </div>
       </div>
 
+      <section class="pw">
+        <h3>修改后台密码</h3>
+        <div class="pw__row">
+          <input
+            v-model="newPassword"
+            class="input"
+            type="password"
+            placeholder="新密码（至少 6 位）"
+            autocomplete="new-password"
+          />
+          <button class="btn" type="button" @click="changePassword">修改密码</button>
+        </div>
+        <p v-if="pwMessage" class="pw__msg">{{ pwMessage }}</p>
+      </section>
+
       <footer class="bar">
         <span v-if="message" class="msg msg--ok">{{ message }}</span>
         <span v-if="errorMessage" class="msg msg--error">{{ errorMessage }}</span>
@@ -405,6 +445,34 @@ onMounted(checkSession)
 </template>
 
 <style scoped>
+.pw {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.pw h3 {
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+
+.pw__row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pw__row .input {
+  flex: 1 1 220px;
+}
+
+.pw__msg {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--accent);
+}
 .admin {
   padding: 48px 0 120px;
   max-width: 1040px;
@@ -746,4 +814,6 @@ onMounted(checkSession)
   }
 }
 </style>
+
+
 
