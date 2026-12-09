@@ -8,7 +8,7 @@ loadContent()
 const site = content.site
 const aboutHtml = computed(() => renderMarkdown(site.value.about))
 
-const skills = [
+const DEFAULT_SKILLS = [
   'HTML / CSS',
   'Vue 3 + Vite',
   'TypeScript（在学）',
@@ -17,18 +17,25 @@ const skills = [
   'Blender 建模（在学）',
 ]
 
-const facts = [
+const DEFAULT_FACTS = [
   { label: '学校', value: '大一在读，计算机专业' },
   { label: '方向', value: '前端为主，向全栈探索' },
   { label: '工具', value: 'VS Code · Git · Vercel · Notion' },
 ]
+
+const skills = computed(() =>
+  site.value.tags && site.value.tags.length ? site.value.tags : DEFAULT_SKILLS,
+)
+const facts = computed(() =>
+  site.value.facts && site.value.facts.length ? site.value.facts : DEFAULT_FACTS,
+)
 </script>
 
 <template>
   <div class="container">
     <section class="head">
       <h1>关于我</h1>
-      <p class="sub">✦ 一个还在长大的前端新人</p>
+      <p class="sub">{{ site.aboutSubtitle || "✦ 一个还在长大的前端新人" }}</p>
     </section>
 
     <section v-if="site.about" class="intro prose-md" v-html="aboutHtml"></section>

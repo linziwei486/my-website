@@ -14,6 +14,12 @@ export interface Site {
   devTitle?: string
   /** 开发者入口的说明小字 */
   devHint?: string
+  /** 关于页副标题 */
+  aboutSubtitle?: string
+  /** 关于页「在用的技术」标签 */
+  tags?: string[]
+  /** 关于页「简单情况」条目 */
+  facts?: { label: string; value: string }[]
 }
 
 export interface Article {

@@ -69,6 +69,9 @@ function fillDraft(): void {
     role: content.state.site.role ?? '',
     devTitle: content.state.site.devTitle ?? '',
     devHint: content.state.site.devHint ?? '',
+    aboutSubtitle: content.state.site.aboutSubtitle ?? '',
+    tags: (content.state.site.tags ?? []).join(', '),
+    factsText: (content.state.site.facts ?? []).map((f) => f.label + ' | ' + f.value).join('\n'),
   }
   draft.articles = content.state.articles.map((item) => ({
     slug: item.slug,
@@ -171,8 +174,21 @@ async function save(): Promise<void> {
   }
   saving.value = true
   try {
+    const sitePayload = {
+      ...draft.site,
+      tags: (draft.site.tags ?? '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      facts: String((draft.site as { factsText?: string }).factsText ?? '')
+        .split('\n')
+        .map((line) => line.split('|'))
+        .filter((parts) => parts.length >= 2 && parts[0].trim())
+        .map((parts) => ({ label: parts[0].trim(), value: parts.slice(1).join('|').trim() })),
+    }
+    delete (sitePayload as { factsText?: string }).factsText
     const payload = {
-      site: draft.site,
+      site: sitePayload,
       articles: draft.articles.map((item) => ({
         slug: item.slug.trim(),
         title: item.title.trim(),
@@ -553,8 +569,25 @@ onMounted(checkSession)
           </label>
         </div>
         <label class="field">
+          <span>关于页副标题</span>
+          <input v-model="draft.site.aboutSubtitle" class="input" placeholder="✦ 一个还在长大的前端新人" />
+        </label>
+        <label class="field">
           <span>自我介绍 / 关于页正文（Markdown，留空则用默认三段）</span>
           <textarea v-model="draft.site.about" class="input textarea" rows="10"></textarea>
+        </label>
+        <label class="field">
+          <span>技术标签（逗号分隔，显示在「在用的技术」）</span>
+          <input v-model="draft.site.tags" class="input" placeholder="HTML / CSS, Vue 3 + Vite, TypeScript" />
+        </label>
+        <label class="field">
+          <span>简单情况（每行一条，格式：标签 | 内容）</span>
+          <textarea
+            v-model="draft.site.factsText"
+            class="input textarea"
+            rows="4"
+            placeholder="学校 | 大一在读，计算机专业"
+          ></textarea>
         </label>
         <div class="grid">
           <label class="field">
