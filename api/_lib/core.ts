@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 内容后台核心逻辑（与框架无关）
  * - 内容：Vercel Blob（每次写入新文件名，读取取最新一份，绕开 CDN 缓存）
  * - 图片：Vercel Blob；本地无环境变量时写入 public/uploads
@@ -44,7 +44,7 @@ const DOC_KEY = 'lzw:doc'
 const AUTH_PREFIX = 'auth/pw-'
 const DOC_PREFIX = 'content/doc-'
 const COOKIE = 'lzw_session'
-const SESSION_DAYS = 7
+const SESSION_HOURS = 2
 const KEEP_VERSIONS = 5
 
 const defaultDoc = (): Doc => ({
@@ -286,10 +286,10 @@ function sign(value: string): string {
 }
 
 function makeCookie(): string {
-  const exp = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000
+  const exp = Date.now() + SESSION_HOURS * 60 * 60 * 1000
   const value = `${exp}.${sign(String(exp))}`
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
-  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`
+  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_HOURS * 3600}${secure}`
 }
 
 const clearCookie = (): string => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
@@ -382,4 +382,6 @@ export async function handle(req: Req): Promise<Result> {
 
   return { status: 404, body: { error: 'Not Found' } }
 }
+
+
 

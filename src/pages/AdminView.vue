@@ -328,13 +328,36 @@ onMounted(checkSession)
       <header class="panel__head">
         <div>
           <h1>内容后台</h1>
-          <p class="panel__sub">内容存在服务端，保存后所有设备立即可见</p>
+          <p class="panel__sub">内容存在服务端，保存后所有设备立即可见 · 本机 2 小时内免密</p>
         </div>
         <div class="panel__actions">
           <RouterLink to="/" class="btn">看网站</RouterLink>
           <button class="btn" @click="logout">退出</button>
         </div>
       </header>
+
+      <section class="avatar-card">
+        <div class="avatar-card__label">头像</div>
+        <div class="avatar-edit">
+          <img class="avatar-edit__img" :src="draft.site.avatar || '/img/avatar.jpg'" alt="头像预览" />
+          <div class="avatar-edit__side">
+            <label class="btn btn--sm">
+              选择图片
+              <input type="file" accept="image/*" hidden @change="onPickAvatar" />
+            </label>
+            <button
+              v-if="draft.site.avatar"
+              class="btn btn--sm btn--ghost"
+              type="button"
+              @click="draft.site.avatar = ''"
+            >
+              恢复默认
+            </button>
+            <span v-if="uploading" class="avatar-edit__hint">上传中…</span>
+            <span v-else class="avatar-edit__hint">选图后可拖动裁剪</span>
+          </div>
+        </div>
+      </section>
 
       <div class="tabs">
         <button class="tab" :class="{ 'is-active': tab === 'articles' }" @click="tab = 'articles'">
@@ -435,28 +458,6 @@ onMounted(checkSession)
 
       <!-- 站点文案 -->
       <div v-else class="site">
-        <div class="field">
-          <span>头像（显示在左上角和自我介绍面板）</span>
-          <div class="avatar-edit">
-            <img class="avatar-edit__img" :src="draft.site.avatar || '/img/avatar.jpg'" alt="头像预览" />
-            <div class="avatar-edit__side">
-              <label class="btn btn--sm">
-                选择图片
-                <input type="file" accept="image/*" hidden @change="onPickAvatar" />
-              </label>
-              <button
-                v-if="draft.site.avatar"
-                class="btn btn--sm btn--ghost"
-                type="button"
-                @click="draft.site.avatar = ''"
-              >
-                恢复默认
-              </button>
-              <span v-if="uploading" class="avatar-edit__hint">上传中…</span>
-              <span v-else class="avatar-edit__hint">建议用正方形图片</span>
-            </div>
-          </div>
-        </div>
         <label class="field">
           <span>站点标题（首页大字）</span>
           <input v-model="draft.site.title" class="input" />
@@ -516,6 +517,24 @@ onMounted(checkSession)
 </template>
 
 <style scoped>
+.avatar-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.avatar-card__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex: 0 0 auto;
+}
+
 .avatar-edit {
   display: flex;
   align-items: center;
@@ -913,6 +932,7 @@ onMounted(checkSession)
   }
 }
 </style>
+
 
 
 
