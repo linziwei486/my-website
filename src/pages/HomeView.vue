@@ -237,13 +237,27 @@ picture {
     display: flex;
     flex-direction: column;
     background: #fff;
+    overflow: visible;
+  }
+
+  /* 让 picture 回到普通文档流，撑出高度 */
+  picture {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 62svh;
+    min-height: 340px;
+    display: block;
+    overflow: hidden;
   }
 
   .stage__art {
-    position: relative;
-    height: 56svh;
-    min-height: 300px;
-    object-position: 60% center;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 62% 35%;
   }
 
   .arc {
@@ -252,7 +266,7 @@ picture {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 10px;
-    padding: 20px;
+    padding: 18px 20px 4px;
     pointer-events: auto;
   }
 
@@ -264,10 +278,13 @@ picture {
     height: auto;
     aspect-ratio: 1;
     animation: none;
+    box-shadow:
+      0 8px 20px rgba(90, 50, 70, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 
   .bubble__icon {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .bubble__label {
