@@ -107,7 +107,7 @@ function confirm(): void {
   if (!ctx) return
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(img, sx, sy, size, size, 0, 0, OUTPUT, OUTPUT)
-  emit('confirm', canvas.toDataURL('image/png'))
+  emit('confirm', canvas.toDataURL('image/jpeg', 0.88))
 }
 
 function onKey(e: KeyboardEvent): void {
@@ -262,3 +262,4 @@ h3 {
   justify-content: flex-end;
 }
 </style>
+

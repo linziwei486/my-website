@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 内容后台核心逻辑（与框架无关）
  * - 内容：Vercel Blob（每次写入新文件名，读取取最新一份，绕开 CDN 缓存）
  * - 图片：Vercel Blob；本地无环境变量时写入 public/uploads
@@ -343,6 +343,35 @@ export interface Comment {
 
 const lastPostByIp = new Map<string, number>()
 
+/** 访客上传头像：只接受小图，存到 avatars/ 下 */
+async function saveVisitorAvatar(dataUrl: string): Promise<string | null> {
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl)
+  if (!m) return null
+  const buf = Buffer.from(m[2], 'base64')
+  if (!buf.length || buf.length > 400 * 1024) return null
+
+  const ext = m[1] === 'image/png' ? 'png' : m[1] === 'image/webp' ? 'webp' : 'jpg'
+  const fileName = `avatars/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+  const bt = blobToken()
+
+  if (bt) {
+    const { put } = await import('@vercel/blob')
+    const res = await put(fileName, buf, {
+      access: 'public',
+      token: bt,
+      contentType: m[1],
+      addRandomSuffix: false,
+    })
+    return res.url
+  }
+
+  const dir = path.join(process.cwd(), 'public', 'uploads')
+  await fs.mkdir(dir, { recursive: true })
+  const local = fileName.replace('avatars/', '')
+  await fs.writeFile(path.join(dir, local), buf)
+  return `/uploads/${local}`
+}
+
 function cleanText(value: unknown, max: number): string {
   return String(value ?? '')
     .replace(/[<>]/g, '')
@@ -388,6 +417,7 @@ export async function addComment(input: {
   slug: string
   nickname: string
   avatar: string
+  avatarData?: string
   text: string
   replyTo?: string
   ip?: string
@@ -397,12 +427,22 @@ export async function addComment(input: {
 
   const nickname = cleanText(input.nickname, 20)
   const text = cleanText(input.text, 500)
-  const avatar = AVATAR_IDS.includes(input.avatar as (typeof AVATAR_IDS)[number])
+  const isPreset = AVATAR_IDS.includes(input.avatar as (typeof AVATAR_IDS)[number])
+  let avatar = isPreset
     ? input.avatar
-    : 'cat'
+    : /^https?:\/\/[^\s]+$/.test(input.avatar) || input.avatar.startsWith('/uploads/')
+      ? input.avatar
+      : 'cat'
 
   if (!nickname) return { ok: false, error: '请填昵称' }
   if (text.length < 1) return { ok: false, error: '留言不能为空' }
+
+  // 访客自己上传的头像：先存图，再用它的地址
+  if (input.avatarData) {
+    const uploaded = await saveVisitorAvatar(input.avatarData)
+    if (!uploaded) return { ok: false, error: '头像图片太大或格式不支持' }
+    avatar = uploaded
+  }
 
   // 简单限流：同一 IP 30 秒一条（本地开发没有 IP，跳过）
   const ip = input.ip || ''
@@ -580,6 +620,7 @@ export async function handle(req: Req): Promise<Result> {
       slug: String(req.body?.slug ?? ''),
       nickname: String(req.body?.nickname ?? ''),
       avatar: String(req.body?.avatar ?? ''),
+      avatarData: req.body?.avatarData ? String(req.body.avatarData) : undefined,
       text: String(req.body?.text ?? ''),
       replyTo: req.body?.replyTo ? String(req.body.replyTo) : undefined,
       ip: req.ip,
@@ -610,6 +651,8 @@ export async function handle(req: Req): Promise<Result> {
 
   return { status: 404, body: { error: 'Not Found' } }
 }
+
+
 
 
 

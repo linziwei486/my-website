@@ -1,5 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import AvatarCropper from './AvatarCropper.vue'
 
 interface Comment {
   id: string
@@ -35,13 +36,40 @@ const nickname = ref('')
 const avatar = ref('cat')
 const text = ref('')
 const replyTo = ref('')
+/** 待上传的自定义头像（裁剪后的 dataURL） */
+const pendingAvatar = ref('')
+const cropSrc = ref('')
+const fileInput = ref<HTMLInputElement | null>(null)
 
 const avatarMap = computed(() =>
   Object.fromEntries(AVATARS.map((a) => [a.id, a])) as Record<string, (typeof AVATARS)[number]>,
 )
 
+function isPhoto(id: string): boolean {
+  return id.startsWith('http') || id.startsWith('/uploads/')
+}
+
 function avatarOf(id: string) {
   return avatarMap.value[id] ?? AVATARS[0]
+}
+
+/** 相册选图 */
+function onPickFile(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    cropSrc.value = String(reader.result ?? '')
+  }
+  reader.readAsDataURL(file)
+}
+
+function onCropped(dataUrl: string): void {
+  pendingAvatar.value = dataUrl
+  avatar.value = dataUrl
+  cropSrc.value = ''
 }
 
 /** 本地记住昵称和头像 */
@@ -49,7 +77,7 @@ onMounted(() => {
   try {
     nickname.value = localStorage.getItem('lzw:nick') ?? ''
     const a = localStorage.getItem('lzw:avatar')
-    if (a && avatarMap.value[a]) avatar.value = a
+    if (a) avatar.value = a
   } catch {
     /* 忽略 */
   }
@@ -98,14 +126,18 @@ async function submit(): Promise<void> {
       body: JSON.stringify({
         slug: props.slug,
         nickname: nickname.value.trim(),
-        avatar: avatar.value,
+        avatar: isPhoto(avatar.value) ? avatar.value : avatar.value,
+        avatarData: pendingAvatar.value || undefined,
         text: text.value.trim(),
         replyTo: replyTo.value || undefined,
       }),
     })
     const data = (await res.json().catch(() => ({}))) as { error?: string; comment?: Comment }
     if (!res.ok) throw new Error(data.error ?? '发送失败')
-    comments.value.push(data.comment as Comment)
+    const saved = data.comment as Comment
+    comments.value.push(saved)
+    pendingAvatar.value = ''
+    if (saved.avatar) avatar.value = saved.avatar
     text.value = ''
     replyTo.value = ''
     okTip.value = '留言成功 ✦'
@@ -157,8 +189,12 @@ function formatTime(iso: string): string {
     <!-- 留言表单 -->
     <div class="form">
       <div class="form__row">
-        <div class="form__avatar" :style="{ background: avatarOf(avatar).grad }">
-          <span>{{ avatarOf(avatar).emoji }}</span>
+        <div
+          class="form__avatar"
+          :style="isPhoto(avatar) ? {} : { background: avatarOf(avatar).grad }"
+        >
+          <img v-if="isPhoto(avatar)" :src="avatar" alt="头像" />
+          <span v-else>{{ avatarOf(avatar).emoji }}</span>
         </div>
         <input
           v-model="nickname"
@@ -185,6 +221,15 @@ function formatTime(iso: string): string {
         >
           {{ item.emoji }}
         </button>
+        <button type="button" class="pick pick--photo" title="从相册选图做头像" @click="fileInput?.click()">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M9 3a1 1 0 0 0-.86.5L7.4 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.4l-.74-1.5A1 1 0 0 0 15 3H9zm3 5.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
+            />
+          </svg>
+        </button>
+        <input ref="fileInput" type="file" accept="image/*" hidden @change="onPickFile" />
       </div>
 
       <div v-if="replyTo" class="form__reply">
@@ -217,8 +262,12 @@ function formatTime(iso: string): string {
 
     <ul v-else class="list">
       <li v-for="item in comments" :key="item.id" class="item">
-        <div class="item__avatar" :style="{ background: avatarOf(item.avatar).grad }">
-          <span>{{ avatarOf(item.avatar).emoji }}</span>
+        <div
+          class="item__avatar"
+          :style="isPhoto(item.avatar) ? {} : { background: avatarOf(item.avatar).grad }"
+        >
+          <img v-if="isPhoto(item.avatar)" :src="item.avatar" alt="" class="item__photo" />
+          <span v-else>{{ avatarOf(item.avatar).emoji }}</span>
         </div>
         <div class="item__main">
           <div class="item__top">
@@ -232,9 +281,30 @@ function formatTime(iso: string): string {
       </li>
     </ul>
   </section>
+  <AvatarCropper v-if="cropSrc" :src="cropSrc" @confirm="onCropped" @cancel="cropSrc = ''" />
 </template>
 
 <style scoped>
+.form__avatar img,
+.item__photo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.pick--photo {
+  background: #fff;
+  border: 2px dashed var(--border-strong);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+
+.pick--photo:hover {
+  border-color: var(--accent);
+}
 .comments {
   margin-top: 48px;
   padding-top: 28px;
@@ -502,3 +572,6 @@ function formatTime(iso: string): string {
   }
 }
 </style>
+
+
+
