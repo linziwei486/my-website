@@ -21,6 +21,9 @@ const bubbles: Bubble[] = [
   { label: 'GitHub', to: 'https://github.com/linziwei486', icon: '⌘', x: 16.2, y: 73.6 },
 ]
 
+/** 是否使用动态视频（尊重系统"减少动态效果"设置） */
+const useVideo = ref(false)
+
 const stage = ref<HTMLElement | null>(null)
 /** 背景图 cover 之后在元素里的实际矩形（px） */
 const art = ref({ left: 0, top: 0, width: 0, height: 0 })
@@ -63,7 +66,19 @@ function pos(item: Bubble): Record<string, string> {
 
 <template>
   <section ref="stage" class="stage">
-    <img class="stage__art" src="/img/hero-shu.jpg" alt="" />
+    <video
+      v-if="useVideo"
+      class="stage__art"
+      poster="/img/hero-shu.jpg"
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="auto"
+    >
+      <source src="/img/hero-shu.webm" type="video/webm" />
+    </video>
+    <img v-else class="stage__art" src="/img/hero-shu.jpg" alt="" />
 
     <nav class="arc" aria-label="站点导航">
       <template v-for="item in bubbles" :key="item.label">
@@ -105,6 +120,12 @@ function pos(item: Bubble): Record<string, string> {
   object-position: center;
   pointer-events: none;
   user-select: none;
+  background: #f7f3ee;
+}
+
+/* 视频背景：去掉点击时的焦点框 */
+video.stage__art {
+  outline: none;
 }
 
 /* 气泡 */
@@ -240,4 +261,6 @@ function pos(item: Bubble): Record<string, string> {
   }
 }
 </style>
+
+
 
