@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 
 /** 背景图原始比例（hero-shu.jpg） */
@@ -43,6 +43,12 @@ function layout(): void {
 let observer: ResizeObserver | null = null
 
 onMounted(() => {
+  // 系统开了"减少动态效果"就用静态图
+  try {
+    useVideo.value = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    useVideo.value = true
+  }
   layout()
   if (stage.value && 'ResizeObserver' in window) {
     observer = new ResizeObserver(layout)
