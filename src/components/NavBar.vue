@@ -18,6 +18,7 @@ watch(
 )
 
 const links = [
+  { to: '/', label: '首页' },
   { to: '/articles', label: '文章' },
   { to: '/projects', label: '作品' },
   { to: '/about', label: '关于' },

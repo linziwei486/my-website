@@ -8,16 +8,15 @@ interface Bubble {
 }
 
 const bubbles: Bubble[] = [
-  { label: '首页', to: '/', icon: '✦' },
   { label: '文章', to: '/articles', icon: '✎' },
   { label: '作品', to: '/projects', icon: '◈' },
   { label: '关于', to: '/about', icon: '♡' },
   { label: 'GitHub', to: 'https://github.com/linziwei486', icon: '⌘' },
 ]
 
-const RADIUS = 320
-const START = 234
-const STEP = -27
+const RADIUS = 300
+const START = 225
+const STEP = -30
 
 const placed = bubbles.map((b, i) => {
   const deg = START + STEP * i
