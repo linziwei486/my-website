@@ -1,67 +1,84 @@
 ﻿<script setup lang="ts">
-/** 白底版：角色全身完整显示（不裁切），气泡沿左侧围成半圆 */
+import { onMounted, onUnmounted, ref } from 'vue'
+
+/** 背景图原始比例（hero-shu.jpg） */
+const IMG_W = 1800
+const IMG_H = 1229
 
 interface Bubble {
   label: string
   to: string
   icon: string
+  /** 相对背景图的坐标（百分比） */
+  x: number
+  y: number
 }
 
 const bubbles: Bubble[] = [
-  { label: '文章', to: '/articles', icon: '✎' },
-  { label: '作品', to: '/projects', icon: '◈' },
-  { label: '关于', to: '/about', icon: '♡' },
-  { label: 'GitHub', to: 'https://github.com/linziwei486', icon: '⌘' },
+  { label: '文章', to: '/articles', icon: '✎', x: 22, y: 30 },
+  { label: '作品', to: '/projects', icon: '◈', x: 14.5, y: 44.5 },
+  { label: '关于', to: '/about', icon: '♡', x: 13, y: 59.5 },
+  { label: 'GitHub', to: 'https://github.com/linziwei486', icon: '⌘', x: 16.2, y: 73.6 },
 ]
 
-const RADIUS = 300
-const START = 225
-const STEP = -30
+const stage = ref<HTMLElement | null>(null)
+/** 背景图 cover 之后在元素里的实际矩形（px） */
+const art = ref({ left: 0, top: 0, width: 0, height: 0 })
 
-const placed = bubbles.map((b, i) => {
-  const deg = START + STEP * i
-  const rad = (deg * Math.PI) / 180
-  return {
-    ...b,
-    x: Math.cos(rad) * RADIUS,
-    y: Math.sin(rad) * RADIUS,
-    delay: i * 0.45,
-    external: b.to.startsWith('http'),
+function layout(): void {
+  const el = stage.value
+  if (!el) return
+  const w = el.clientWidth
+  const h = el.clientHeight
+  if (!w || !h) return
+  const scale = Math.max(w / IMG_W, h / IMG_H)
+  const aw = IMG_W * scale
+  const ah = IMG_H * scale
+  art.value = { left: (w - aw) / 2, top: (h - ah) / 2, width: aw, height: ah }
+}
+
+let observer: ResizeObserver | null = null
+
+onMounted(() => {
+  layout()
+  if (stage.value && 'ResizeObserver' in window) {
+    observer = new ResizeObserver(layout)
+    observer.observe(stage.value)
   }
+  window.addEventListener('resize', layout)
 })
+
+onUnmounted(() => {
+  observer?.disconnect()
+  window.removeEventListener('resize', layout)
+})
+
+function pos(item: Bubble): Record<string, string> {
+  return {
+    left: `${art.value.left + (art.value.width * item.x) / 100}px`,
+    top: `${art.value.top + (art.value.height * item.y) / 100}px`,
+  }
+}
 </script>
 
 <template>
-  <section class="stage">
-    <span class="sparkle s1">✦</span>
-    <span class="sparkle s2">✦</span>
-    <span class="sparkle s3">✦</span>
+  <section ref="stage" class="stage">
+    <img class="stage__art" src="/img/hero-shu.jpg" alt="" />
 
-    <!-- 角色：按视口高度完整显示，全身不裁切 -->
-    <div class="char">
-      <img src="/img/hero-white.jpg" alt="" class="char__img" />
-    </div>
-
-    <!-- 气泡半圆 -->
     <nav class="arc" aria-label="站点导航">
-      <template v-for="item in placed" :key="item.label">
+      <template v-for="item in bubbles" :key="item.label">
         <a
-          v-if="item.external"
+          v-if="item.to.startsWith('http')"
           class="bubble"
           :href="item.to"
           target="_blank"
           rel="noopener"
-          :style="{ left: item.x + 'px', top: item.y + 'px', animationDelay: item.delay + 's' }"
+          :style="pos(item)"
         >
           <span class="bubble__icon">{{ item.icon }}</span>
           <span class="bubble__label">{{ item.label }}</span>
         </a>
-        <RouterLink
-          v-else
-          class="bubble"
-          :to="item.to"
-          :style="{ left: item.x + 'px', top: item.y + 'px', animationDelay: item.delay + 's' }"
-        >
+        <RouterLink v-else class="bubble" :to="item.to" :style="pos(item)">
           <span class="bubble__icon">{{ item.icon }}</span>
           <span class="bubble__label">{{ item.label }}</span>
         </RouterLink>
@@ -74,63 +91,51 @@ const placed = bubbles.map((b, i) => {
 .stage {
   position: relative;
   height: calc(100svh - 66px);
-  min-height: 640px;
+  min-height: 620px;
   overflow: hidden;
-  background: #ffffff;
+  background: #f7f3ee;
 }
 
-/* ---------- 角色（全身完整） ---------- */
-.char {
+.stage__art {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-42%, -50%);
-  height: calc(100% - 28px);
-  aspect-ratio: 1100 / 1540;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.char__img {
-  display: block;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  /* 提亮让浅灰背景冲到纯白，再正片叠底融进白页面 */
-  filter: saturate(0.98);
-  mix-blend-mode: multiply;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
 }
 
-/* ---------- 气泡 ---------- */
+/* 气泡 */
 .arc {
   position: absolute;
-  left: 40%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  z-index: 5;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
 }
 
 .bubble {
   position: absolute;
-  width: 92px;
-  height: 92px;
-  margin: -46px 0 0 -46px;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.74);
-  border: 1px solid rgba(255, 92, 157, 0.38);
+  color: #3a2f4a;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(255, 240, 247, 0.86));
+  border: 1px solid rgba(255, 92, 157, 0.55);
   box-shadow:
-    0 14px 34px rgba(255, 92, 157, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(12px) saturate(150%);
+    0 16px 36px rgba(90, 50, 70, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px) saturate(150%);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
   animation: float 7s ease-in-out infinite;
+  pointer-events: auto;
 }
 
 .bubble:hover {
@@ -139,12 +144,12 @@ const placed = bubbles.map((b, i) => {
   border-color: var(--accent);
   transform: scale(1.1);
   box-shadow:
-    0 20px 44px rgba(255, 92, 157, 0.3),
+    0 20px 44px rgba(255, 92, 157, 0.36),
     inset 0 1px 0 #fff;
 }
 
 .bubble__icon {
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1;
   color: var(--accent);
 }
@@ -156,21 +161,21 @@ const placed = bubbles.map((b, i) => {
 }
 
 .bubble:nth-child(1) {
-  width: 84px;
-  height: 84px;
-  margin: -42px 0 0 -42px;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
 }
 
 .bubble:nth-child(3) {
-  width: 102px;
-  height: 102px;
-  margin: -51px 0 0 -51px;
+  width: 106px;
+  height: 106px;
+  margin: -53px 0 0 -53px;
 }
 
-.bubble:nth-child(5) {
-  width: 80px;
-  height: 80px;
-  margin: -40px 0 0 -40px;
+.bubble:nth-child(4) {
+  width: 82px;
+  height: 82px;
+  margin: -41px 0 0 -41px;
 }
 
 @keyframes float {
@@ -183,77 +188,37 @@ const placed = bubbles.map((b, i) => {
   }
 }
 
-/* ---------- 星点 ---------- */
-.sparkle {
-  color: var(--accent);
-  opacity: 0.45;
-}
-
-.sparkle.s1 {
-  top: 16%;
-  left: 20%;
-  font-size: 18px;
-  animation-delay: 0.3s;
-  z-index: 3;
-}
-
-.sparkle.s2 {
-  top: 66%;
-  left: 13%;
-  font-size: 24px;
-  animation-delay: 1.2s;
-  z-index: 3;
-}
-
-.sparkle.s3 {
-  top: 28%;
-  left: 76%;
-  font-size: 14px;
-  animation-delay: 1.9s;
-  z-index: 3;
-}
-
-/* ---------- 平板 / 手机 ---------- */
-@media (max-width: 1024px) {
-  .arc {
-    left: 34%;
-  }
-
-  .char {
-    transform: translate(-38%, -50%);
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
   }
 }
 
+/* 手机：图在上，气泡横排 */
 @media (max-width: 820px) {
   .stage {
     height: auto;
     min-height: 0;
-    padding: 0 0 26px;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    background: #fff;
   }
 
-  /* 手机：全身显示，高度按视口比例 */
-  .char {
+  .stage__art {
     position: relative;
-    left: 0;
-    top: 0;
-    transform: none;
-    height: 58svh;
-    min-height: 340px;
-    aspect-ratio: 1100 / 1540;
-    margin-top: 6px;
+    height: 56svh;
+    min-height: 300px;
+    object-position: 60% center;
   }
 
   .arc {
     position: static;
-    width: calc(100% - 40px);
-    height: auto;
-    margin: 18px 20px 0;
+    inset: auto;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    padding: 20px;
+    pointer-events: auto;
   }
 
   .bubble,
@@ -267,24 +232,12 @@ const placed = bubbles.map((b, i) => {
   }
 
   .bubble__icon {
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .bubble__label {
     font-size: 11px;
-    letter-spacing: 0;
-  }
-
-  .sparkle.s3 {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bubble {
-    animation: none;
   }
 }
 </style>
-
 
