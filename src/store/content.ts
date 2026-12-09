@@ -8,6 +8,8 @@ export interface Site {
   github: string
   /** 头像地址，留空则用站点默认图 */
   avatar?: string
+  /** 自我介绍面板里的身份行 */
+  role?: string
 }
 
 export interface Article {
@@ -83,4 +85,6 @@ export function applyDoc(doc: Doc): void {
   state.updatedAt = doc.updatedAt ?? new Date().toISOString()
   loaded = true
 }
+
+
 

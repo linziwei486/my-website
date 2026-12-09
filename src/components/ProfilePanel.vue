@@ -45,7 +45,7 @@ watch(
           </div>
           <div class="who">
             <h2>{{ site.title }}</h2>
-            <p class="role">✦ 大一计算机学生 · 前端学习中</p>
+            <p class="role">✦ {{ site.role || "大一计算机学生 · 前端学习中" }}</p>
           </div>
         </header>
 
@@ -285,5 +285,6 @@ watch(
   }
 }
 </style>
+
 
 

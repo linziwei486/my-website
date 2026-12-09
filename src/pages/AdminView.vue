@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { content, applyDoc, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
@@ -536,7 +536,11 @@ onMounted(checkSession)
           <input v-model="draft.site.tagline" class="input" />
         </label>
         <label class="field">
-          <span>关于页正文（Markdown，可留空）</span>
+          <span>身份行（自我介绍面板、头像下面那行）</span>
+          <input v-model="draft.site.role" class="input" placeholder="大一计算机学生 · 前端学习中" />
+        </label>
+        <label class="field">
+          <span>自我介绍 / 关于页正文（Markdown，留空则用默认三段）</span>
           <textarea v-model="draft.site.about" class="input textarea" rows="10"></textarea>
         </label>
         <div class="grid">
@@ -1052,6 +1056,7 @@ onMounted(checkSession)
   }
 }
 </style>
+
 
 
 
