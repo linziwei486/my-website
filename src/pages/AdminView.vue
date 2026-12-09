@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { content, applyDoc, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
+import AvatarCropper from '../components/AvatarCropper.vue'
 import { compressImage } from '../utils/image'
 
 interface DraftArticle {
@@ -26,6 +27,7 @@ const message = ref('')
 const errorMessage = ref('')
 const preview = ref(false)
 const uploading = ref(false)
+const cropSrc = ref('')
 const newPassword = ref('')
 const pwMessage = ref('')
 
@@ -230,8 +232,38 @@ function onPickCover(event: Event): void {
 function onPickAvatar(event: Event): void {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (file) void uploadFile(file, 'avatar')
   input.value = ''
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    cropSrc.value = String(reader.result ?? '')
+  }
+  reader.readAsDataURL(file)
+}
+
+/** 裁剪确认后：裁好的图直接上传 */
+async function onCropConfirm(dataUrl: string): Promise<void> {
+  cropSrc.value = ''
+  errorMessage.value = ''
+  uploading.value = true
+  try {
+    const res = await fetch('/api/admin/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl, name: 'avatar.png' }),
+    })
+    if (!res.ok) {
+      const json = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(json.error ?? '上传失败')
+    }
+    const { url } = (await res.json()) as { url: string }
+    draft.site.avatar = url
+    message.value = '头像已更新，记得点「保存全部」'
+  } catch (e) {
+    errorMessage.value = (e as Error).message
+  } finally {
+    uploading.value = false
+  }
 }
 
 function onPickBody(event: Event): void {
@@ -475,6 +507,12 @@ onMounted(checkSession)
 
     <p v-else class="checking">正在检查登录状态…</p>
   </div>
+  <AvatarCropper
+    v-if="cropSrc"
+    :src="cropSrc"
+    @confirm="onCropConfirm"
+    @cancel="cropSrc = ''"
+  />
 </template>
 
 <style scoped>
@@ -875,6 +913,8 @@ onMounted(checkSession)
   }
 }
 </style>
+
+
 
 
 
