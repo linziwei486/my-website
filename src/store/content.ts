@@ -74,6 +74,7 @@ export const content = {
   loading,
   error,
   site: computed(() => state.site),
+  projects: computed(() => state.projects ?? []),
   articles: computed(() =>
     [...state.articles].sort((a, b) => (a.date < b.date ? 1 : -1)),
   ),
@@ -91,6 +92,7 @@ export async function loadContent(force = false): Promise<void> {
     const doc = (await res.json()) as Doc
     state.site = { ...fallback.site, ...doc.site }
     state.articles = Array.isArray(doc.articles) ? doc.articles : []
+    state.projects = Array.isArray(doc.projects) ? doc.projects : []
     state.updatedAt = doc.updatedAt ?? new Date().toISOString()
     loaded = true
   } catch (e) {
