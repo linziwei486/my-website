@@ -1,9 +1,9 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 
-/** 背景图原始比例（hero-shu.jpg） */
-const IMG_W = 1800
-const IMG_H = 1229
+/** 背景图原始比例（原画裁切 3723×2327） */
+const IMG_W = 2200
+const IMG_H = 1375
 
 interface Bubble {
   label: string
@@ -21,10 +21,8 @@ const bubbles: Bubble[] = [
   { label: 'GitHub', to: 'https://github.com/linziwei486', icon: '⌘', x: 16.2, y: 73.6 },
 ]
 
-/** 是否使用动态视频（尊重系统"减少动态效果"设置） */
-const useVideo = ref(false)
-/** 宽屏/高分屏用 1920 版本，其余用 1440，省流量 */
-const videoSrc = ref('/img/hero-shu.webm')
+/** 是否开启动效（尊重系统"减少动态效果"设置） */
+const animate = ref(false)
 
 const stage = ref<HTMLElement | null>(null)
 /** 背景图 cover 之后在元素里的实际矩形（px） */
@@ -45,17 +43,12 @@ function layout(): void {
 let observer: ResizeObserver | null = null
 
 onMounted(() => {
-  // 系统开了"减少动态效果"就用静态图
+  // 系统开了"减少动态效果"就不做缓慢缩放
   try {
-    useVideo.value = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    animate.value = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   } catch {
-    useVideo.value = true
+    animate.value = true
   }
-  const dpr = window.devicePixelRatio || 1
-  videoSrc.value =
-    window.innerWidth >= 1600 || window.innerWidth * dpr >= 2400
-      ? '/img/hero-shu-1920.webm'
-      : '/img/hero-shu.webm'
   layout()
   if (stage.value && 'ResizeObserver' in window) {
     observer = new ResizeObserver(layout)
@@ -79,21 +72,11 @@ function pos(item: Bubble): Record<string, string> {
 
 <template>
   <section ref="stage" class="stage">
-    <video
-      v-if="useVideo"
-      class="stage__art"
-      :src="videoSrc"
-      poster="/img/hero-shu.jpg"
-      autoplay
-      muted
-      loop
-      playsinline
-      preload="auto"
-    >
-
-    </video>
-    <img v-else class="stage__art" src="/img/hero-shu.jpg" alt="" />
-
+    <picture>
+      <source media="(max-width: 820px)" srcset="/img/hero-shu-mobile.webp" type="image/webp" />
+      <source srcset="/img/hero-shu.webp" type="image/webp" />
+      <img class="stage__art" :class="{ 'is-alive': animate }" src="/img/hero-shu.jpg" alt="" />
+    </picture>
     <nav class="arc" aria-label="站点导航">
       <template v-for="item in bubbles" :key="item.label">
         <a
@@ -125,6 +108,12 @@ function pos(item: Bubble): Record<string, string> {
   background: #f7f3ee;
 }
 
+picture {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
 .stage__art {
   position: absolute;
   inset: 0;
@@ -137,9 +126,20 @@ function pos(item: Bubble): Record<string, string> {
   background: #f7f3ee;
 }
 
-/* 视频背景：去掉点击时的焦点框 */
-video.stage__art {
-  outline: none;
+/* 极缓慢的呼吸缩放：画面"活着"但不抢注意力 */
+.stage__art.is-alive {
+  animation: breathe 32s ease-in-out infinite alternate;
+  transform-origin: 50% 42%;
+  will-change: transform;
+}
+
+@keyframes breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.055);
+  }
 }
 
 /* 气泡 */
@@ -275,6 +275,7 @@ video.stage__art {
   }
 }
 </style>
+
 
 
 
