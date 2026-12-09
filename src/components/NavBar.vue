@@ -1,10 +1,11 @@
 ﻿<script setup lang="ts">
-import { defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 const ProfilePanel = defineAsyncComponent(() => import('./ProfilePanel.vue'))
 import { content, loadContent } from '../store/content'
 
 const open = ref(false)
+const avatarUrl = computed(() => content.site.value.avatar || '/img/avatar.jpg')
 const route = useRoute()
 
 loadContent()
@@ -32,7 +33,7 @@ function closed() {
     <!-- 左上角：头像 + 名字，点击打开自我介绍 -->
     <button class="me" type="button" aria-label="查看自我介绍" @click="open = true">
       <span class="me__avatar">
-        <img src="/img/avatar.jpg" alt="" />
+        <img :src="avatarUrl" alt="" />
       </span>
       <span class="me__name">{{ content.site.value.title }}</span>
     </button>
@@ -174,4 +175,5 @@ function closed() {
   }
 }
 </style>
+
 

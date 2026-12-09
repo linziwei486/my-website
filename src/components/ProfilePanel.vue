@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { content, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
@@ -9,6 +9,7 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 loadContent()
 
 const site = content.site
+const avatarUrl = computed(() => site.value.avatar || '/img/avatar.jpg')
 const aboutHtml = computed(() => renderMarkdown(site.value.about))
 
 const defaultIntro = [
@@ -40,7 +41,7 @@ watch(
 
         <header class="head">
           <div class="avatar">
-            <img src="/img/avatar.jpg" alt="头像" />
+            <img :src="avatarUrl" alt="头像" />
           </div>
           <div class="who">
             <h2>{{ site.title }}</h2>
@@ -284,4 +285,5 @@ watch(
   }
 }
 </style>
+
 

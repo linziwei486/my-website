@@ -52,6 +52,7 @@ function fillDraft(): void {
     about: content.state.site.about,
     email: content.state.site.email,
     github: content.state.site.github,
+    avatar: content.state.site.avatar ?? '',
   }
   draft.articles = content.state.articles.map((item) => ({
     slug: item.slug,
@@ -188,7 +189,7 @@ async function save(): Promise<void> {
   }
 }
 
-async function uploadFile(file: File, target: 'cover' | 'body'): Promise<void> {
+async function uploadFile(file: File, target: 'cover' | 'body' | 'avatar'): Promise<void> {
   errorMessage.value = ''
   uploading.value = true
   try {
@@ -203,7 +204,10 @@ async function uploadFile(file: File, target: 'cover' | 'body'): Promise<void> {
       throw new Error(json.error ?? '上传失败')
     }
     const { url } = (await res.json()) as { url: string }
-    if (target === 'cover' && editing.value) {
+    if (target === 'avatar') {
+      draft.site.avatar = url
+      message.value = '头像已上传，记得点「保存全部」'
+    } else if (target === 'cover' && editing.value) {
       editing.value.cover = url
     } else if (editing.value) {
       editing.value.body += `\n\n![图片](${url})\n`
@@ -220,6 +224,13 @@ function onPickCover(event: Event): void {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (file) void uploadFile(file, 'cover')
+  input.value = ''
+}
+
+function onPickAvatar(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) void uploadFile(file, 'avatar')
   input.value = ''
 }
 
@@ -392,6 +403,28 @@ onMounted(checkSession)
 
       <!-- 站点文案 -->
       <div v-else class="site">
+        <div class="field">
+          <span>头像（显示在左上角和自我介绍面板）</span>
+          <div class="avatar-edit">
+            <img class="avatar-edit__img" :src="draft.site.avatar || '/img/avatar.jpg'" alt="头像预览" />
+            <div class="avatar-edit__side">
+              <label class="btn btn--sm">
+                选择图片
+                <input type="file" accept="image/*" hidden @change="onPickAvatar" />
+              </label>
+              <button
+                v-if="draft.site.avatar"
+                class="btn btn--sm btn--ghost"
+                type="button"
+                @click="draft.site.avatar = ''"
+              >
+                恢复默认
+              </button>
+              <span v-if="uploading" class="avatar-edit__hint">上传中…</span>
+              <span v-else class="avatar-edit__hint">建议用正方形图片</span>
+            </div>
+          </div>
+        </div>
         <label class="field">
           <span>站点标题（首页大字）</span>
           <input v-model="draft.site.title" class="input" />
@@ -445,6 +478,34 @@ onMounted(checkSession)
 </template>
 
 <style scoped>
+.avatar-edit {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-edit__img {
+  width: 86px;
+  height: 86px;
+  flex: 0 0 86px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  padding: 3px;
+  box-shadow: 0 0 0 2px rgba(255, 92, 157, 0.35);
+}
+
+.avatar-edit__side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.avatar-edit__hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
 .pw {
   margin-top: 18px;
   padding: 18px 20px;
@@ -814,6 +875,8 @@ onMounted(checkSession)
   }
 }
 </style>
+
+
 
 
 

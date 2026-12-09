@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from 'vue'
+﻿import { computed, reactive, ref } from 'vue'
 
 export interface Site {
   title: string
@@ -6,6 +6,8 @@ export interface Site {
   about: string
   email: string
   github: string
+  /** 头像地址，留空则用站点默认图 */
+  avatar?: string
 }
 
 export interface Article {
@@ -81,3 +83,4 @@ export function applyDoc(doc: Doc): void {
   state.updatedAt = doc.updatedAt ?? new Date().toISOString()
   loaded = true
 }
+
