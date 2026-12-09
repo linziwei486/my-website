@@ -1,4 +1,4 @@
-﻿import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
 export interface Site {
   title: string
@@ -10,6 +10,10 @@ export interface Site {
   avatar?: string
   /** 自我介绍面板里的身份行 */
   role?: string
+  /** 开发者入口标题 */
+  devTitle?: string
+  /** 开发者入口的说明小字 */
+  devHint?: string
 }
 
 export interface Article {

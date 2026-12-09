@@ -67,6 +67,8 @@ function fillDraft(): void {
     github: content.state.site.github,
     avatar: content.state.site.avatar ?? '',
     role: content.state.site.role ?? '',
+    devTitle: content.state.site.devTitle ?? '',
+    devHint: content.state.site.devHint ?? '',
   }
   draft.articles = content.state.articles.map((item) => ({
     slug: item.slug,
@@ -540,6 +542,16 @@ onMounted(checkSession)
           <span>身份行（自我介绍面板、头像下面那行）</span>
           <input v-model="draft.site.role" class="input" placeholder="大一计算机学生 · 前端学习中" />
         </label>
+        <div class="grid">
+          <label class="field">
+            <span>开发者入口标题</span>
+            <input v-model="draft.site.devTitle" class="input" placeholder="进入开发者模式" />
+          </label>
+          <label class="field">
+            <span>开发者入口说明（小字）</span>
+            <input v-model="draft.site.devHint" class="input" placeholder="需要密码 · 可增删文章" />
+          </label>
+        </div>
         <label class="field">
           <span>自我介绍 / 关于页正文（Markdown，留空则用默认三段）</span>
           <textarea v-model="draft.site.about" class="input textarea" rows="10"></textarea>
