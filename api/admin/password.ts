@@ -1,3 +1,3 @@
-import { makeHandler } from '../_lib/adapter'
+import { makeHandler } from '../_lib/adapter.js'
 
 export default makeHandler('/api/admin/password')
