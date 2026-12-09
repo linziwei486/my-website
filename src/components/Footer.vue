@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <footer class="footer">
     <div class="container footer__inner">
-      <p class="copy">© {{ new Date().getFullYear() }} 林梓唯 · 用 <span class="heart">♥</span> 手搓的网站</p>
+      <p class="copy">© {{ new Date().getFullYear() }} 林梓唯</p>
       <div class="links">
         <a href="https://github.com/linziwei486" target="_blank" rel="noopener">GitHub</a>
         <span class="dot">✦</span>
@@ -34,9 +34,6 @@
   margin: 0;
 }
 
-.heart {
-  color: var(--accent);
-}
 
 .links {
   display: flex;
@@ -57,3 +54,4 @@
   font-size: 10px;
 }
 </style>
+
