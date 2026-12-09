@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { content, applyDoc, loadContent } from '../store/content'
 import { renderMarkdown } from '../utils/markdown'
@@ -66,6 +66,7 @@ function fillDraft(): void {
     email: content.state.site.email,
     github: content.state.site.github,
     avatar: content.state.site.avatar ?? '',
+    role: content.state.site.role ?? '',
   }
   draft.articles = content.state.articles.map((item) => ({
     slug: item.slug,
