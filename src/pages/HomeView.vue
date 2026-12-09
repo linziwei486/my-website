@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 
 /** 背景图原始比例（hero-shu.jpg） */
@@ -23,6 +23,8 @@ const bubbles: Bubble[] = [
 
 /** 是否使用动态视频（尊重系统"减少动态效果"设置） */
 const useVideo = ref(false)
+/** 宽屏/高分屏用 1920 版本，其余用 1440，省流量 */
+const videoSrc = ref('/img/hero-shu.webm')
 
 const stage = ref<HTMLElement | null>(null)
 /** 背景图 cover 之后在元素里的实际矩形（px） */
@@ -49,6 +51,11 @@ onMounted(() => {
   } catch {
     useVideo.value = true
   }
+  const dpr = window.devicePixelRatio || 1
+  videoSrc.value =
+    window.innerWidth >= 1600 || window.innerWidth * dpr >= 2400
+      ? '/img/hero-shu-1920.webm'
+      : '/img/hero-shu.webm'
   layout()
   if (stage.value && 'ResizeObserver' in window) {
     observer = new ResizeObserver(layout)
@@ -75,6 +82,7 @@ function pos(item: Bubble): Record<string, string> {
     <video
       v-if="useVideo"
       class="stage__art"
+      :src="videoSrc"
       poster="/img/hero-shu.jpg"
       autoplay
       muted
@@ -82,7 +90,7 @@ function pos(item: Bubble): Record<string, string> {
       playsinline
       preload="auto"
     >
-      <source src="/img/hero-shu.webm" type="video/webm" />
+
     </video>
     <img v-else class="stage__art" src="/img/hero-shu.jpg" alt="" />
 
@@ -267,6 +275,8 @@ video.stage__art {
   }
 }
 </style>
+
+
 
 
 
