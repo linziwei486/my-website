@@ -6,6 +6,11 @@ import type { Project } from '../store/content'
 import AvatarCropper from '../components/AvatarCropper.vue'
 import { compressImage } from '../utils/image'
 
+interface DraftChapter {
+  title: string
+  body: string
+}
+
 interface DraftArticle {
   slug: string
   title: string
@@ -14,6 +19,7 @@ interface DraftArticle {
   summary: string
   body: string
   cover?: string
+  chapters: DraftChapter[]
 }
 
 const authed = ref<boolean | null>(null)
@@ -91,6 +97,7 @@ function fillDraft(): void {
     summary: item.summary,
     body: item.body,
     cover: item.cover,
+    chapters: (item.chapters ?? []).map((ch) => ({ title: ch.title, body: ch.body })),
   }))
   selected.value = draft.articles.length ? 0 : -1
 }
@@ -149,6 +156,7 @@ function newArticle(): void {
     tags: '',
     summary: '',
     body: '',
+    chapters: [],
   })
   selected.value = index
   preview.value = false
@@ -158,6 +166,20 @@ function removeArticle(index: number): void {
   if (!confirm(`删除《${draft.articles[index].title || '未命名'}》？`)) return
   draft.articles.splice(index, 1)
   if (selected.value >= draft.articles.length) selected.value = draft.articles.length - 1
+}
+
+function addChapter(): void {
+  if (!editing.value) return
+  editing.value.chapters.push({
+    title: `第 ${editing.value.chapters.length + 1} 章`,
+    body: '',
+  })
+}
+
+function removeChapter(index: number): void {
+  if (!editing.value) return
+  if (!confirm(`删除「${editing.value.chapters[index].title || '第 ' + (index + 1) + ' 章'}」？`)) return
+  editing.value.chapters.splice(index, 1)
 }
 
 function validate(): string | null {
@@ -214,6 +236,9 @@ async function save(): Promise<void> {
         summary: item.summary.trim(),
         body: item.body,
         cover: item.cover,
+        chapters: item.chapters
+          .map((ch) => ({ title: ch.title.trim(), body: ch.body }))
+          .filter((ch) => ch.title || ch.body.trim()),
       })),
     }
     const res = await fetch('/api/admin/doc', {
@@ -548,6 +573,32 @@ onMounted(checkSession)
             <div v-else class="preview prose-md" v-html="renderMarkdown(editing.body)"></div>
           </div>
 
+          <!-- 章节 -->
+          <div class="field">
+            <div class="field__row">
+              <span>章节（可选 · 读者可在文章里切换）</span>
+              <span class="field__tools">
+                <button class="mini" type="button" @click="addChapter">＋ 新增章节</button>
+              </span>
+            </div>
+            <p v-if="!editing.chapters.length" class="field__hint">
+              还没有章节。加上章节后，文章页会出现目录，读者可以一章一章地看。
+            </p>
+            <div v-for="(ch, i) in editing.chapters" :key="i" class="chapter">
+              <div class="chapter__head">
+                <span class="chapter__no">{{ i + 1 }}</span>
+                <input v-model="ch.title" class="input" placeholder="章节标题" />
+                <button class="mini mini--danger" type="button" @click="removeChapter(i)">删除</button>
+              </div>
+              <textarea
+                v-model="ch.body"
+                class="input textarea"
+                rows="6"
+                placeholder="本章内容（Markdown）"
+              ></textarea>
+            </div>
+          </div>
+
           <div class="editor__foot">
             <button class="btn btn--danger" @click="removeArticle(selected)">删除这篇</button>
             <span v-if="uploading" class="msg">图片上传中…</span>
@@ -714,6 +765,48 @@ onMounted(checkSession)
 </template>
 
 <style scoped>
+.chapter {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.chapter__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.chapter__no {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--grad-accent);
+}
+
+.chapter__head .input {
+  flex: 1;
+}
+
+.mini--danger {
+  color: #d93a46;
+  border-color: rgba(217, 58, 70, 0.35);
+}
+
+.field__hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
 .projects-admin {
   display: flex;
   flex-direction: column;
@@ -1211,6 +1304,8 @@ onMounted(checkSession)
   }
 }
 </style>
+
+
 
 
 

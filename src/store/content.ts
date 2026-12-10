@@ -1,4 +1,4 @@
-﻿import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
 export interface Site {
   title: string
@@ -35,6 +35,13 @@ export interface Project {
   link?: string
 }
 
+export interface Chapter {
+  /** 章节标题 */
+  title: string
+  /** 章节正文（Markdown） */
+  body: string
+}
+
 export interface Article {
   slug: string
   title: string
@@ -43,6 +50,8 @@ export interface Article {
   summary: string
   body: string
   cover?: string
+  /** 分章节内容；有内容时正文区按章节切换 */
+  chapters?: Chapter[]
 }
 
 export interface Doc {
